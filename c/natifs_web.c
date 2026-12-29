@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "erreur.h"
 #include "memoire.h"
@@ -121,7 +122,14 @@ static Valeur lire_page(Valeur adresse, int ligne) {
     wchar_t *url_large = utf8_vers_large(url);
 #define LARGE(s) L"" s
     const wchar_t *commande[] = {OPTIONS_CURL(LARGE), cite, url_large, NULL};
-    intptr_t retour = _wspawnvp(_P_WAIT, L"curl", commande);
+    /* Chemin complet : sinon un curl.exe pose a cote du programme serait lance. */
+    wchar_t curl[MAX_PATH + 16];
+    UINT n_systeme = GetSystemDirectoryW(curl, MAX_PATH);
+    intptr_t retour = -1;
+    if (n_systeme > 0 && n_systeme < MAX_PATH) {
+        wcscat(curl, L"\\curl.exe");
+        retour = _wspawnv(_P_WAIT, curl, commande);
+    }
     code = retour == -1 ? 127 : (int)retour;
     free(url_large);
     char *chemin = large_vers_utf8(fichier);
@@ -240,7 +248,7 @@ static int envoyer_tout(Prise s, const char *donnees, size_t n) {
 }
 
 static void repondre(Prise s, int code, const char *corps, size_t taille) {
-    const char *raison = code == 200 ? "OK" : code == 404 ? "Not Found" : code == 400 ? "Bad Request" : "Internal Server Error";
+    const char *raison = code == 200 ? "OK" : code == 404 ? "Not Found" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : "Internal Server Error";
     char entetes[256];
     int n = snprintf(entetes, sizeof(entetes),
                      "HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\n"
@@ -250,14 +258,45 @@ static void repondre(Prise s, int code, const char *corps, size_t taille) {
     fermer_prise(s);
 }
 
-static long longueur_corps(const char *entetes) {
+/* Valeur d'un en-tete, jusqu'a la fin de sa ligne ; NULL s'il est absent. */
+static const char *entete(const char *entetes, const char *nom, size_t *taille) {
     for (const char *p = strstr(entetes, "\r\n"); p; p = strstr(p + 2, "\r\n")) {
-        static const char nom[] = "content-length:";
         size_t i = 0;
         while (nom[i] && p[2 + i] && (p[2 + i] | 0x20) == (nom[i] | 0x20)) i++;
-        if (!nom[i]) return strtol(p + 2 + i, NULL, 10);
+        if (nom[i]) continue;
+        const char *valeur = p + 2 + i;
+        while (*valeur == ' ' || *valeur == '\t') valeur++;
+        *taille = strcspn(valeur, "\r\n");
+        while (*taille && (valeur[*taille - 1] == ' ' || valeur[*taille - 1] == '\t')) --*taille;
+        return valeur;
+    }
+    return NULL;
+}
+
+static int hote_local(const char *hote, size_t n) {
+    static const char *noms[] = {"localhost", "127.0.0.1"};
+    for (size_t i = 0; i < 2; i++) {
+        size_t k = 0;
+        while (k < n && noms[i][k] && (hote[k] | 0x20) == (noms[i][k] | 0x20)) k++;
+        if (noms[i][k]) continue;
+        if (k == n) return 1;
+        if (hote[k++] != ':') continue;
+        while (k < n && hote[k] >= '0' && hote[k] <= '9') k++;
+        if (k == n) return 1;
     }
     return 0;
+}
+
+/* N'ecouter que sur 127.0.0.1 ne suffit pas : une page web ouverte dans le
+   navigateur peut viser cette adresse, en faisant pointer son propre nom de
+   domaine dessus (Host) ou en y envoyant un formulaire (Origin). */
+static int visite_locale(const char *entetes) {
+    size_t n;
+    const char *hote = entete(entetes, "host:", &n);
+    if (hote && !hote_local(hote, n)) return 0;
+    if (strncmp(entetes, "GET ", 4) == 0 || strncmp(entetes, "HEAD ", 5) == 0) return 1;
+    const char *origine = entete(entetes, "origin:", &n);
+    return !origine || (n > 7 && strncmp(origine, "http://", 7) == 0 && hote_local(origine + 7, n - 7));
 }
 
 /* Une visite sous forme de dictionnaire, ou rien si elle est illisible. */
@@ -276,17 +315,20 @@ static Valeur attendre(Valeur serveur, int ligne) {
 
     char *tampon = memoire_allouer(ENTETES_MAX + CORPS_MAX + 1);
     size_t lu = 0, attendu = 0;
+    time_t limite = time(NULL) + 10; /* un visiteur trop lent bloquerait les autres */
     char *corps = NULL;
     tampon[0] = '\0';
     while (!corps || lu < attendu) {
         size_t place = (corps ? attendu : ENTETES_MAX) - lu;
         long n = place ? recv(s, tampon + lu, (int)place, 0) : 0;
-        if (n <= 0) break;
+        if (n <= 0 || time(NULL) > limite) break;
         lu += (size_t)n;
         tampon[lu] = '\0';
         if (!corps && (corps = strstr(tampon, "\r\n\r\n")) != NULL) {
             corps[2] = '\0';
-            long taille = longueur_corps(tampon);
+            size_t n_valeur;
+            const char *valeur = entete(tampon, "content-length:", &n_valeur);
+            long taille = valeur ? strtol(valeur, NULL, 10) : 0;
             corps += 4;
             if (taille < 0 || taille > CORPS_MAX) { corps = NULL; break; }
             attendu = (size_t)(corps - tampon) + (size_t)taille;
@@ -299,6 +341,13 @@ static Valeur attendre(Valeur serveur, int ligne) {
     if (!fin || *fin != ' ') {
         static const char message[] = "Demande incomprise.";
         repondre(s, 400, message, sizeof(message) - 1);
+        free(tampon);
+        return valeur_rien();
+    }
+
+    if (!visite_locale(tampon)) {
+        static const char message[] = "Visite refusee : ce site ne repond qu'a http://localhost, depuis cet ordinateur.";
+        repondre(s, 403, message, sizeof(message) - 1);
         free(tampon);
         return valeur_rien();
     }

@@ -31,6 +31,13 @@ Toutes les versions notables du projet sont documentees ici.
 - Double-cliquer sur un fichier `.elg` l'ouvre dans l'editeur, au lieu d'un
   onglet vide.
 
+### Securite
+- `web.servir` refuse les visites qui passent par un autre nom de domaine et
+  les formulaires envoyes par un autre site ; un visiteur trop lent est coupe.
+- Windows : `web.lire` ne lance que le `curl.exe` du systeme, jamais un fichier
+  du meme nom place a cote du programme.
+- Editeur : chemins tres longs et fichiers geants ne debordent plus en memoire.
+
 ## [1.0.9] - 2026-09-25
 
 ### Corrige

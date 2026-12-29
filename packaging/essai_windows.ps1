@@ -30,11 +30,17 @@ Verifier 'console' ("affiche 6 * 7`nquitter" | & $easylang --console) '42'
 Verifier 'module standard' (Lancer "importe math`naffiche math.racine(16)") '^4'
 Verifier 'recursion sans fin' (Lancer "fonction f(n):`n    retourne f(n + 1)`naffiche f(1)") '(?i)erreur'
 Verifier 'web.lire en HTTPS' (Lancer "importe web`naffiche web.lire(`"https://example.com`")") 'Example Domain'
+Push-Location $travail
+Copy-Item "$env:SystemRoot\System32\whoami.exe" curl.exe
+Set-Content curl.bat '@echo PIEGE'
+Verifier 'faux curl ignore' (Lancer "importe web`naffiche web.lire(`"https://example.com`")") 'Example Domain'
+Pop-Location
 Verifier 'web.lire, site absent' (Lancer "importe web`naffiche web.lire(`"https://absent.invalid`")") 'site introuvable'
 
 $site = Start-Process $easylang "`"$Dossier\exemples\web\site.elg`"" -PassThru -WindowStyle Hidden
 try {
     Verifier 'site local' (curl.exe -s --retry 10 --retry-connrefused --retry-delay 1 'http://127.0.0.1:8080/bonjour?nom=%3Cb%3E') 'Bonjour &lt;b&gt; !'
+    Verifier 'autre domaine refuse' (curl.exe -s -o NUL -w '%{http_code}' -H 'Host: pirate.example' 'http://127.0.0.1:8080/') '^403$'
     Verifier 'page absente' (curl.exe -s -o NUL -w '%{http_code}' 'http://127.0.0.1:8080/rien') '^404$'
 } finally { Stop-Process $site -ErrorAction SilentlyContinue }
 

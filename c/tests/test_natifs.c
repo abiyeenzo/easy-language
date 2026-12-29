@@ -285,7 +285,7 @@ static void test_bibliotheque_gui(void) {
 
 static void test_web_serveur(void) {
     int port = 20000 + (int)(getpid() % 20000);
-    char commande[1600];
+    char commande[2400];
     snprintf(commande, sizeof(commande),
         "f=$(mktemp); cat > $f <<'FIN'\n"
         "importe web\n"
@@ -301,13 +301,19 @@ static void test_web_serveur(void) {
         "curl -s -d n=Awa $u/nom; echo\n"
         "curl -s -o /dev/null -w '%%{http_code}\\n' $u/boum\n"
         "curl -s -o /dev/null -w '%%{http_code}\\n' $u/absente\n"
-        "kill $p; rm -f $f", port, port);
+        "code() { curl -s -o /dev/null -w '%%{http_code}\n' \"$@\"; }\n"
+        "code -H 'Host: pirate.example' $u/nom?n=1\n"
+        "code -H 'Host: localhost.pirate.example' $u/nom?n=1\n"
+        "code -H 'Origin: https://pirate.example' -d n=1 $u/nom\n"
+        "code -H 'Origin: null' -d n=1 $u/nom\n"
+        "code -H \"Host: LocalHost:%d\" -H \"Origin: $u\" -d n=1 $u/nom\n"
+        "kill $p; rm -f $f", port, port, port);
     char sortie[512];
     FILE *p = popen(commande, "r");
     size_t n = fread(sortie, 1, sizeof(sortie) - 1, p);
     sortie[n] = '\0';
     pclose(p);
-    VERIFIER_EGAL_STR(sortie, "GET \u00e9t\u00e9 &lt;b&gt;\nPOST Awa\n500\n404\n");
+    VERIFIER_EGAL_STR(sortie, "GET \u00e9t\u00e9 &lt;b&gt;\nPOST Awa\n500\n404\n403\n403\n403\n403\n200\n");
 }
 
 static void test_web_erreurs(void) {

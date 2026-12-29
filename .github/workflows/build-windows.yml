@@ -8,7 +8,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -69,7 +69,7 @@ jobs:
           path: .
 
       - name: Compiler l'installateur avec Inno Setup
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+        uses: Minionguyjpro/Inno-Setup-Action@b8e8eb5936437c243592fda645c96dfc6488c275 # v1.2.2
         with:
           path: packaging/installateur.iss
 
@@ -101,13 +101,29 @@ jobs:
           name: easy-language-installateur
           path: dist_installateur/EasyLanguage-installateur.exe
 
-      - name: Creer la release GitHub (uniquement sur un tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  # Seul ce job peut ecrire dans le depot.
+  publication:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installateur
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
         with:
+          name: easy-language-windows
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: easy-language-installateur
+
+      - name: Creer la release GitHub
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          fail_on_unmatched_files: true
           files: |
             EasyLanguage-windows.zip
             c/easylang.exe
             c/easy_debogueur.exe
             c/easy_editeur.exe
-            dist_installateur/EasyLanguage-installateur.exe
+            EasyLanguage-installateur.exe
