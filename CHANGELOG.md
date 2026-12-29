@@ -2,7 +2,7 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
-## [1.1.1] - 2026-12-29
+## [1.1.1] - 2026-12-30
 
 ### Securite
 - Editeur : chaque reponse envoyee depuis la zone "Entree" ecrivait deux octets
