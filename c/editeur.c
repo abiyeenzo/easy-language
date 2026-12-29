@@ -1532,6 +1532,22 @@ LRESULT CALLBACK FenetrePrincipaleProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+/* Double-clic sur un .elg : Windows passe le chemin en argument. */
+static void ouvrir_fichiers_demandes(void) {
+    int nombre = 0;
+    wchar_t **arguments = CommandLineToArgvW(GetCommandLineW(), &nombre);
+    if (!arguments) return;
+    for (int i = 1; i < nombre; i++) {
+        wchar_t chemin[MAX_PATH];
+        DWORD n = GetFullPathNameW(arguments[i], MAX_PATH, chemin, NULL);
+        if (n == 0 || n >= MAX_PATH || !charger_fichier(chemin)) {
+            journaliser(L"Echec d'ouverture au demarrage : %s", arguments[i]);
+            MessageBoxW(g_fenetre, L"Impossible d'ouvrir ce fichier.", L"Erreur", MB_ICONERROR);
+        }
+    }
+    LocalFree(arguments);
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE instance_precedente, PWSTR ligne_commande, int mode_affichage) {
     (void)instance_precedente; (void)ligne_commande;
 
@@ -1579,6 +1595,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE instance_precedente, PWSTR lig
 
     ShowWindow(g_fenetre, mode_affichage);
     UpdateWindow(g_fenetre);
+    ouvrir_fichiers_demandes();
 
     HACCEL table_accel = CreateAcceleratorTableW((ACCEL[]){
         { FVIRTKEY, VK_F5, ID_MENU_LANCER },

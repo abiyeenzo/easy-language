@@ -25,7 +25,7 @@ function Lancer($code, $saisie = '') {
 Verifier 'version' (& $easylang --version) '^Easy Language \d+\.\d+\.\d+'
 $e = [char]0xE9
 Verifier 'accents' (Lancer "affiche `"${e}t${e}`" longueur(`"${e}t${e}`")") "^${e}t${e} 3$"
-Verifier 'saisie accentuee' (Lancer "soit n = demande `"nom ? `"`naffiche n longueur(n)" "Zo$e") "Zo$e 3$"
+Verifier 'saisie accentuee' (Lancer "demande(n, `"nom ? `")`naffiche n longueur(n)" "Zo$e") "Zo$e 3$"
 Verifier 'console' ("affiche 6 * 7`nquitter" | & $easylang --console) '42'
 Verifier 'module standard' (Lancer "importe math`naffiche math.racine(16)") '^4'
 Verifier 'recursion sans fin' (Lancer "fonction f(n):`n    retourne f(n + 1)`naffiche f(1)") '(?i)erreur'
@@ -43,11 +43,21 @@ foreach ($exemple in Get-ChildItem "$Dossier\exemples\*.elg") {
     Verifier "exemple $($exemple.Name)" $LASTEXITCODE '^0$'
 }
 
-$editeur = Start-Process "$Dossier\easy_editeur.exe" "`"$Dossier\exemples\bonjour.elg`"" -PassThru
-Start-Sleep 5
-$editeur.Refresh()
-Verifier 'editeur ouvert' (-not $editeur.HasExited) 'True'
-Verifier "titre de l'editeur" $editeur.MainWindowTitle 'bonjour\.elg'
+# Ouvre le fichier par son association .elg, comme un double-clic, puis F5.
+$ouvert = Join-Path $travail 'mon programme.elg'
+[IO.File]::WriteAllText($ouvert, "affiche `"Bonjour depuis l'editeur`" 6 * 7`n")
+Invoke-Item $ouvert
+Start-Sleep 4
+$editeur = Get-Process easy_editeur -ErrorAction SilentlyContinue | Select-Object -First 1
+Verifier 'double-clic sur un .elg' $editeur.MainWindowTitle 'mon programme\.elg'
+if ($editeur) {
+    $clavier = New-Object -ComObject WScript.Shell
+    [void]$clavier.AppActivate($editeur.Id)
+    Start-Sleep 1
+    $clavier.SendKeys('{F5}')
+    Start-Sleep 3
+    Verifier 'editeur toujours ouvert apres F5' (-not $editeur.HasExited) 'True'
+}
 if ($Capture) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $ecran = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -55,9 +65,9 @@ if ($Capture) {
     [Drawing.Graphics]::FromImage($image).CopyFromScreen($ecran.Location, [Drawing.Point]::Empty, $ecran.Size)
     $image.Save($Capture)
 }
-Stop-Process $editeur -ErrorAction SilentlyContinue
+if ($editeur) { Stop-Process $editeur -ErrorAction SilentlyContinue }
 
-Remove-Item -Recurse -Force $travail
+Remove-Item -Recurse -Force $travail -ErrorAction SilentlyContinue
 if ($echecs) { Write-Host "$echecs echec(s)"; exit 1 }
 Write-Host 'Tout fonctionne sous Windows.'
 exit 0

@@ -27,6 +27,10 @@ Toutes les versions notables du projet sont documentees ici.
 - Guide de l'utilisateur reecrit pour les debutants ; chacun de ses exemples
   est execute par `make tests`.
 
+### Corrige
+- Double-cliquer sur un fichier `.elg` l'ouvre dans l'editeur, au lieu d'un
+  onglet vide.
+
 ## [1.0.9] - 2026-09-25
 
 ### Corrige
