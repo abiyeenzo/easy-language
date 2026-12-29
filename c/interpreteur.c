@@ -1,6 +1,7 @@
 #include "interpreteur.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -8,7 +9,11 @@
 #include <string.h>
 
 #include "analyseur.h"
+#include "erreur.h"
 #include "lexer.h"
+#include "memoire.h"
+#include "symbole.h"
+#include "utf8.h"
 #include "bibliotheque_index.h"
 #include "natifs_gui.h"
 #include "natifs_math.h"
@@ -16,62 +21,8 @@
 #include "natifs_reseau.h"
 #include "natifs_temps.h"
 #include "natifs_texte.h"
+#include "natifs_web.h"
 #include "util.h"
-
-/* ------------------------------------------------------------------ */
-/* Point chaud: operations arithmetiques entieres en assembleur x86-64 */
-/* inline (GNU C). Sur des operations aussi simples, un compilateur   */
-/* -O2 genere deja le meme code machine ; l'interet ici est de montrer */
-/* une integration ASM reelle sur le chemin le plus emprunte de       */
-/* l'evaluateur (l'arithmetique entiere), pas de gagner sur ce cas     */
-/* precis. Necessite x86-64 (Linux ou mingw-w64 pour Windows).        */
-/* ------------------------------------------------------------------ */
-
-static inline int64_t asm_add_i64(int64_t a, int64_t b) {
-    int64_t resultat;
-    __asm__ (
-        "movq %1, %0\n\t"
-        "addq %2, %0"
-        : "=r" (resultat)
-        : "r" (a), "r" (b)
-    );
-    return resultat;
-}
-
-static inline int64_t asm_sub_i64(int64_t a, int64_t b) {
-    int64_t resultat;
-    __asm__ (
-        "movq %1, %0\n\t"
-        "subq %2, %0"
-        : "=r" (resultat)
-        : "r" (a), "r" (b)
-    );
-    return resultat;
-}
-
-static inline int64_t asm_mul_i64(int64_t a, int64_t b) {
-    int64_t resultat;
-    __asm__ (
-        "movq %1, %0\n\t"
-        "imulq %2, %0"
-        : "=r" (resultat)
-        : "r" (a), "r" (b)
-    );
-    return resultat;
-}
-
-static inline int64_t asm_neg_i64(int64_t a) {
-    int64_t resultat;
-    __asm__ (
-        "movq %1, %0\n\t"
-        "negq %0"
-        : "=r" (resultat)
-        : "r" (a)
-    );
-    return resultat;
-}
-
-/* ------------------------------------------------------------------ */
 
 typedef enum { STATUT_NORMAL, STATUT_RETOURNE, STATUT_ARRETE, STATUT_CONTINUE } Statut;
 
@@ -83,10 +34,7 @@ typedef struct {
 static Resultat executer_bloc(Noeud **instructions, int n, Environnement *env);
 static Valeur evaluer(Noeud *expr, Environnement *env);
 
-static void erreur_execution(int ligne, const char *msg) {
-    fprintf(stderr, "Erreur ligne %d: %s\n", ligne, msg);
-    exit(1);
-}
+#define erreur_execution erreur_lever
 
 static Resultat resultat_normal(void) {
     Resultat r; r.statut = STATUT_NORMAL; r.valeur = valeur_rien(); return r;
@@ -95,15 +43,12 @@ static Resultat resultat_normal(void) {
 /* ------------------------------------------------------------------ */
 /* modules (importe ... comme ...)                                     */
 
-#define MAX_MODULES_CHARGES 64
-#define MAX_IMPORTS_EN_COURS 64
-
 typedef struct { char *chemin; Valeur module; } EntreeCacheModule;
 
 static char g_dossier_actuel[4096] = ".";
-static EntreeCacheModule g_cache_modules[MAX_MODULES_CHARGES];
+static EntreeCacheModule *g_cache_modules = NULL;
 static int g_nb_modules_charges = 0;
-static char *g_modules_en_cours[MAX_IMPORTS_EN_COURS];
+static char **g_modules_en_cours = NULL;
 static int g_nb_modules_en_cours = 0;
 
 void interpreteur_definir_dossier(const char *dossier) {
@@ -131,11 +76,10 @@ static int chercher_module(const char *chemin, Valeur *dehors) {
 }
 
 static void enregistrer_module(const char *chemin, Valeur module) {
-    if (g_nb_modules_charges < MAX_MODULES_CHARGES) {
-        g_cache_modules[g_nb_modules_charges].chemin = strdup(chemin);
-        g_cache_modules[g_nb_modules_charges].module = module;
-        g_nb_modules_charges++;
-    }
+    g_cache_modules = memoire_reallouer(g_cache_modules, sizeof(EntreeCacheModule) * (size_t)(g_nb_modules_charges + 1));
+    g_cache_modules[g_nb_modules_charges].chemin = memoire_dupliquer(chemin);
+    g_cache_modules[g_nb_modules_charges].module = module;
+    g_nb_modules_charges++;
 }
 
 static int module_en_cours_de_chargement(const char *chemin) {
@@ -148,18 +92,21 @@ static int module_en_cours_de_chargement(const char *chemin) {
 /* ------------------------------------------------------------------ */
 /* fonctions utilisateur                                              */
 
-static Valeur appeler_fonction(FonctionVal *f, Valeur *args, int nb_args, int ligne) {
+/* Les arguments doivent etre sur la pile des racines, ou deja atteignables. */
+static Valeur appeler_fonction(FonctionVal *f, const Valeur *args, int nb_args, int ligne) {
     if (nb_args != f->nb_parametres) {
-        char msg[128];
-        snprintf(msg, sizeof(msg), "la fonction '%s' attend %d argument(s), recu %d", f->nom, f->nb_parametres, nb_args);
-        erreur_execution(ligne, msg);
+        erreur_levee_f(ligne, "la fonction '%s' attend %d argument(s), recu %d", f->nom, f->nb_parametres, nb_args);
     }
+    pile_verifier(ligne);
+    Appel appel = { f->nom, ligne, g_source, g_appels };
+    g_appels = &appel;
+    g_source = f->source;
     Environnement *env_appel = environnement_creer(f->env_definition);
-    for (int i = 0; i < nb_args; i++) {
-        environnement_definir(env_appel, f->parametres[i], args[i]);
-    }
+    for (int i = 0; i < nb_args; i++) environnement_ajouter(env_appel, f->parametres[i], args[i]);
     Resultat r = executer_bloc(f->bloc, f->nb_instructions, env_appel);
     environnement_detruire(env_appel);
+    g_source = appel.source;
+    g_appels = appel.precedent;
     if (r.statut == STATUT_RETOURNE) return r.valeur;
     return valeur_rien();
 }
@@ -167,62 +114,158 @@ static Valeur appeler_fonction(FonctionVal *f, Valeur *args, int nb_args, int li
 /* ------------------------------------------------------------------ */
 /* fonctions natives                                                  */
 
-static int indice_reel(double index_d, int taille, int ligne) {
-    long long index = (long long)index_d;
-    if (index < 0) index += taille;
-    if (index < 0 || index >= taille) erreur_execution(ligne, "index hors limites");
-    return (int)index;
+static int indice_reel(Valeur index, size_t taille, int ligne) {
+    if (!valeur_est_nombre(index)) erreur_levee_f(ligne, "index invalide : un nombre est attendu, pas %s", valeur_nom_type(index));
+    double d = valeur_comme_reel(index);
+    if (!(d > -4e9 && d < 4e9)) erreur_execution(ligne, "index hors limites");
+    long long i = (long long)d;
+    if (i < 0) i += (long long)taille;
+    if (i < 0 || i >= (long long)taille) {
+        erreur_levee_f(ligne, "index hors limites : %lld pour %llu element(s)", (long long)d, (unsigned long long)taille);
+    }
+    return (int)i;
+}
+
+static Valeur caractere_a(Valeur texte, int indice) {
+    Texte *t = texte_entete(texte.comme.texte);
+    size_t debut = t->caracteres == t->octets ? (size_t)indice : utf8_decalage(t->donnees, t->octets, (size_t)indice);
+    int32_t code;
+    return valeur_texte_n(t->donnees + debut, (size_t)utf8_lire(t->donnees + debut, t->octets - debut, &code));
+}
+
+static void exiger_cle(Valeur cle, int ligne) {
+    if (!dico_cle_valide(cle)) {
+        erreur_levee_f(ligne, "une cle de dictionnaire est un texte, un entier ou un booleen, pas %s", valeur_nom_type(cle));
+    }
+}
+
+/* Lit un nombre ecrit en decimal, espaces autour toleres. 0 si autre chose. */
+static int lire_nombre_texte(const char *s, Valeur *dehors) {
+    while (isspace((unsigned char)*s)) s++;
+    const char *p = s;
+    if (*p == '-' || *p == '+') p++;
+    int chiffres = 0, reel = 0;
+    while (isdigit((unsigned char)*p)) { p++; chiffres++; }
+    if (*p == '.') { reel = 1; p++; while (isdigit((unsigned char)*p)) { p++; chiffres++; } }
+    if (!chiffres) return 0;
+    if (*p == 'e' || *p == 'E') {
+        p++;
+        if (*p == '-' || *p == '+') p++;
+        if (!isdigit((unsigned char)*p)) return 0;
+        while (isdigit((unsigned char)*p)) p++;
+        reel = 1;
+    }
+    while (isspace((unsigned char)*p)) p++;
+    if (*p) return 0;
+    if (!reel) {
+        errno = 0;
+        long long n = strtoll(s, NULL, 10);
+        if (errno == ERANGE) return 0;
+        *dehors = valeur_entier(n);
+        return 1;
+    }
+    *dehors = valeur_reel(strtod(s, NULL));
+    return 1;
+}
+
+int64_t interpreteur_reel_vers_entier(double d, int ligne) {
+    if (!(d >= -9223372036854775808.0 && d < 9223372036854775808.0)) erreur_execution(ligne, "nombre trop grand pour un entier");
+    return (int64_t)d;
+}
+
+static void exiger_nb(const char *nom, int recu, int attendu, int ligne) {
+    if (recu != attendu) erreur_levee_f(ligne, "'%s' attend %d argument%s, recu %d", nom, attendu, attendu > 1 ? "s" : "", recu);
+}
+
+/* Tri fusion : stable, et sans pire cas quadratique. */
+static void trier(Valeur *v, Valeur *tampon, int n) {
+    if (n < 2) return;
+    int m = n / 2;
+    trier(v, tampon, m);
+    trier(v + m, tampon, n - m);
+    memcpy(tampon, v, sizeof(Valeur) * (size_t)m);
+    int i = 0, j = m, k = 0;
+    while (i < m && j < n) v[k++] = valeur_comparer(v[j], tampon[i]) < 0 ? v[j++] : tampon[i++];
+    while (i < m) v[k++] = tampon[i++];
+}
+
+static int g_nb_arguments_script = 0;
+static char **g_arguments_script = NULL;
+
+void interpreteur_definir_arguments(int nb, char **arguments) {
+    g_nb_arguments_script = nb;
+    g_arguments_script = arguments;
+}
+
+static const char *NATIFS_COEUR[] = {
+    "longueur", "entier", "nombre", "texte", "ajoute", "retire", "contient",
+    "cles", "valeurs", "obtenir", "trier", "type", "leve", "arguments",
+};
+#define NB_NATIFS_COEUR (sizeof(NATIFS_COEUR) / sizeof(NATIFS_COEUR[0]))
+
+static int est_native(const char *nom) {
+    for (size_t i = 0; i < NB_NATIFS_COEUR; i++) {
+        if (strcmp(nom, NATIFS_COEUR[i]) == 0) return 1;
+    }
+    return 0;
 }
 
 static Valeur appeler_native(const char *nom, Valeur *args, int nb_args, int ligne) {
     if (strcmp(nom, "longueur") == 0) {
-        if (nb_args != 1) erreur_execution(ligne, "'longueur' attend 1 argument");
-        Valeur v = args[0];
-        if (v.type == V_TEXTE) return valeur_entier((int64_t)strlen(v.comme.texte));
-        if (v.type == V_LISTE) return valeur_entier(v.comme.liste->compte);
-        erreur_execution(ligne, "longueur() ne s'applique pas a cette valeur");
+        exiger_nb(nom, nb_args, 1, ligne);
+        if (args[0].type == V_TEXTE) return valeur_entier((int64_t)texte_entete(args[0].comme.texte)->caracteres);
+        if (args[0].type == V_LISTE) return valeur_entier(args[0].comme.liste->compte);
+        if (args[0].type == V_DICO) return valeur_entier(args[0].comme.dico->compte);
+        erreur_levee_f(ligne, "longueur() ne s'applique pas a cette valeur (%s)", valeur_nom_type(args[0]));
     }
-    if (strcmp(nom, "entier") == 0) {
-        if (nb_args != 1) erreur_execution(ligne, "'entier' attend 1 argument");
+    if (strcmp(nom, "entier") == 0 || strcmp(nom, "nombre") == 0) {
+        int vers_entier = nom[0] == 'e';
+        exiger_nb(nom, nb_args, 1, ligne);
         Valeur v = args[0];
-        if (v.type == V_ENTIER) return v;
-        if (v.type == V_REEL) return valeur_entier((int64_t)v.comme.reel);
-        if (v.type == V_TEXTE) return valeur_entier(atoll(v.comme.texte));
-        erreur_execution(ligne, "impossible de convertir en entier");
-    }
-    if (strcmp(nom, "nombre") == 0) {
-        if (nb_args != 1) erreur_execution(ligne, "'nombre' attend 1 argument");
-        Valeur v = args[0];
-        if (valeur_est_nombre(v)) return v;
-        if (v.type == V_TEXTE) {
-            if (strchr(v.comme.texte, '.')) return valeur_reel(atof(v.comme.texte));
-            return valeur_entier(atoll(v.comme.texte));
+        if (v.type == V_BOOLEEN) return valeur_entier(v.comme.booleen);
+        if (v.type == V_TEXTE && !lire_nombre_texte(v.comme.texte, &v)) {
+            erreur_levee_f(ligne, "impossible de convertir \"%.60s\" en %s", args[0].comme.texte, nom);
         }
-        erreur_execution(ligne, "impossible de convertir en nombre");
+        if (!valeur_est_nombre(v)) erreur_levee_f(ligne, "impossible de convertir en %s (%s)", nom, valeur_nom_type(v));
+        if (vers_entier && v.type == V_REEL) return valeur_entier(interpreteur_reel_vers_entier(v.comme.reel, ligne));
+        return v;
     }
     if (strcmp(nom, "texte") == 0) {
-        if (nb_args != 1) erreur_execution(ligne, "'texte' attend 1 argument");
-        return valeur_texte(valeur_formater(args[0]));
+        exiger_nb(nom, nb_args, 1, ligne);
+        if (args[0].type == V_TEXTE) return args[0];
+        char *s = valeur_formater(args[0]);
+        Valeur v = valeur_texte(s);
+        free(s);
+        return v;
     }
     if (strcmp(nom, "ajoute") == 0) {
-        if (nb_args != 2) erreur_execution(ligne, "'ajoute' attend 2 arguments");
+        exiger_nb(nom, nb_args, 2, ligne);
         if (args[0].type != V_LISTE) erreur_execution(ligne, "ajoute() attend une liste");
         liste_ajoute(args[0].comme.liste, args[1]);
         return valeur_rien();
     }
     if (strcmp(nom, "retire") == 0) {
-        if (nb_args != 2) erreur_execution(ligne, "'retire' attend 2 arguments");
-        if (args[0].type != V_LISTE) erreur_execution(ligne, "retire() attend une liste");
-        if (!valeur_est_nombre(args[1])) erreur_execution(ligne, "retire() attend un index entier");
+        exiger_nb(nom, nb_args, 2, ligne);
+        if (args[0].type == V_DICO) {
+            Valeur retiree;
+            exiger_cle(args[1], ligne);
+            if (dico_retirer(args[0].comme.dico, args[1], &retiree)) return retiree;
+            char *cle = valeur_formater(args[1]);
+            char court[80];
+            snprintf(court, sizeof(court), "%s", cle);
+            free(cle);
+            erreur_levee_f(ligne, "cle absente du dictionnaire: '%s'", court);
+        }
+        if (args[0].type != V_LISTE) erreur_execution(ligne, "retire() attend une liste ou un dictionnaire");
         Liste *l = args[0].comme.liste;
-        int idx = indice_reel(valeur_comme_reel(args[1]), l->compte, ligne);
-        Valeur retiree = l->elements[idx];
-        for (int i = idx; i < l->compte - 1; i++) l->elements[i] = l->elements[i + 1];
+        int i = indice_reel(args[1], (size_t)l->compte, ligne);
+        Valeur retiree = l->elements[i];
+        memmove(l->elements + i, l->elements + i + 1, sizeof(Valeur) * (size_t)(l->compte - i - 1));
         l->compte--;
         return retiree;
     }
     if (strcmp(nom, "contient") == 0) {
-        if (nb_args != 2) erreur_execution(ligne, "'contient' attend 2 arguments");
+        exiger_nb(nom, nb_args, 2, ligne);
         if (args[0].type == V_LISTE) {
             Liste *l = args[0].comme.liste;
             for (int i = 0; i < l->compte; i++) {
@@ -230,29 +273,68 @@ static Valeur appeler_native(const char *nom, Valeur *args, int nb_args, int lig
             }
             return valeur_booleen(0);
         }
+        if (args[0].type == V_DICO) {
+            return valeur_booleen(dico_cle_valide(args[1]) && dico_chercher(args[0].comme.dico, args[1]) != NULL);
+        }
         if (args[0].type == V_TEXTE && args[1].type == V_TEXTE) {
             return valeur_booleen(strstr(args[0].comme.texte, args[1].comme.texte) != NULL);
         }
-        erreur_execution(ligne, "contient() attend une liste ou un texte");
+        erreur_execution(ligne, "contient() attend une liste, un dictionnaire ou un texte");
     }
-    return valeur_rien(); /* jamais atteint si nom est bien un natif connu */
+    if (strcmp(nom, "cles") == 0 || strcmp(nom, "valeurs") == 0) {
+        exiger_nb(nom, nb_args, 1, ligne);
+        if (args[0].type != V_DICO) erreur_levee_f(ligne, "%s() attend un dictionnaire", nom);
+        Dico *d = args[0].comme.dico;
+        Valeur l = valeur_liste_vide();
+        for (int i = 0; i < d->utilisees; i++) {
+            if (d->entrees[i].presente) liste_ajoute(l.comme.liste, nom[0] == 'c' ? d->entrees[i].cle : d->entrees[i].valeur);
+        }
+        return l;
+    }
+    if (strcmp(nom, "obtenir") == 0) {
+        exiger_nb(nom, nb_args, 3, ligne);
+        if (args[0].type != V_DICO) erreur_execution(ligne, "obtenir() attend un dictionnaire, une cle et une valeur par defaut");
+        exiger_cle(args[1], ligne);
+        Valeur *v = dico_chercher(args[0].comme.dico, args[1]);
+        return v ? *v : args[2];
+    }
+    if (strcmp(nom, "trier") == 0) {
+        exiger_nb(nom, nb_args, 1, ligne);
+        if (args[0].type != V_LISTE) erreur_execution(ligne, "trier() attend une liste");
+        Liste *source = args[0].comme.liste;
+        for (int i = 0; i < source->compte; i++) {
+            Valeur v = source->elements[i];
+            int comparable = source->elements[0].type == V_TEXTE ? v.type == V_TEXTE : valeur_est_nombre(v);
+            if (!comparable) erreur_execution(ligne, "trier() attend une liste de nombres ou une liste de textes");
+        }
+        Valeur l = valeur_liste_vide();
+        for (int i = 0; i < source->compte; i++) liste_ajoute(l.comme.liste, source->elements[i]);
+        Valeur *tampon = memoire_allouer(sizeof(Valeur) * (size_t)(source->compte / 2 + 1));
+        trier(l.comme.liste->elements, tampon, source->compte);
+        free(tampon);
+        return l;
+    }
+    if (strcmp(nom, "type") == 0) {
+        exiger_nb(nom, nb_args, 1, ligne);
+        return valeur_texte(valeur_nom_type(args[0]));
+    }
+    if (strcmp(nom, "leve") == 0) {
+        exiger_nb(nom, nb_args, 1, ligne);
+        char *s = valeur_formater(args[0]);
+        char msg[512];
+        snprintf(msg, sizeof(msg), "%s", s);
+        free(s);
+        erreur_execution(ligne, msg);
+    }
+    if (strcmp(nom, "arguments") == 0) {
+        exiger_nb(nom, nb_args, 0, ligne);
+        Valeur l = valeur_liste_vide();
+        for (int i = 0; i < g_nb_arguments_script; i++) liste_ajoute(l.comme.liste, valeur_texte(g_arguments_script[i]));
+        return l;
+    }
+    return valeur_rien();
 }
 
-static int est_native(const char *nom) {
-    static const char *noms[] = {"longueur", "entier", "nombre", "texte", "ajoute", "retire", "contient"};
-    for (size_t i = 0; i < sizeof(noms) / sizeof(noms[0]); i++) {
-        if (strcmp(nom, noms[i]) == 0) return 1;
-    }
-    return 0;
-}
-
-/* Auquel des groupes de fonctions natives un nom d'appel appartient (ou
-   aucun : fonction utilisateur). Cette appartenance ne depend que du texte
-   du nom, jamais de l'etat d'execution, donc le resultat est mis en cache
-   sur le noeud d'appel (cache_natif) plutot que rescanne a chaque appel :
-   voir le cas N_APPEL plus bas, qui est le chemin le plus chaud de tout
-   l'interpreteur sur du code recursif (des millions d'appels peuvent
-   partager le meme noeud d'appel). */
 typedef enum {
     NATIF_AUCUN = 0,
     NATIF_CORE,
@@ -262,17 +344,78 @@ typedef enum {
     NATIF_GUI,
     NATIF_TEXTE,
     NATIF_TEMPS,
-} NatifCache;
+    NATIF_WEB,
+} GroupeNatif;
 
-static NatifCache resoudre_natif(const char *nom) {
-    if (est_native(nom)) return NATIF_CORE;
-    if (natifs_math_est(nom)) return NATIF_MATH;
-    if (natifs_os_est(nom)) return NATIF_OS;
-    if (natifs_reseau_est(nom)) return NATIF_RESEAU;
-    if (natifs_gui_est(nom)) return NATIF_GUI;
-    if (natifs_texte_est(nom)) return NATIF_TEXTE;
-    if (natifs_temps_est(nom)) return NATIF_TEMPS;
-    return NATIF_AUCUN;
+/* Retenu sur le symbole : chaque nom n'est cherche qu'une fois. */
+static GroupeNatif groupe_natif(const char *nom) {
+    Symbole *s = symbole_de(nom);
+    if (s->natif < 0) {
+        s->natif = est_native(nom) ? NATIF_CORE
+                 : natifs_math_est(nom) ? NATIF_MATH
+                 : natifs_os_est(nom) ? NATIF_OS
+                 : natifs_reseau_est(nom) ? NATIF_RESEAU
+                 : natifs_gui_est(nom) ? NATIF_GUI
+                 : natifs_texte_est(nom) ? NATIF_TEXTE
+                 : natifs_temps_est(nom) ? NATIF_TEMPS
+                 : natifs_web_est(nom) ? NATIF_WEB
+                 : NATIF_AUCUN;
+    }
+    return (GroupeNatif)s->natif;
+}
+
+static Valeur executer_native(GroupeNatif groupe, const char *nom, Valeur *args, int nb, int ligne) {
+    switch (groupe) {
+        case NATIF_CORE: return appeler_native(nom, args, nb, ligne);
+        case NATIF_MATH: return natifs_math_appeler(nom, args, nb, ligne);
+        case NATIF_OS: return natifs_os_appeler(nom, args, nb, ligne);
+        case NATIF_RESEAU: return natifs_reseau_appeler(nom, args, nb, ligne);
+        case NATIF_GUI: return natifs_gui_appeler(nom, args, nb, ligne);
+        case NATIF_TEXTE: return natifs_texte_appeler(nom, args, nb, ligne);
+        case NATIF_TEMPS: return natifs_temps_appeler(nom, args, nb, ligne);
+        case NATIF_WEB: return natifs_web_appeler(nom, args, nb, ligne);
+        case NATIF_AUCUN: break;
+    }
+    return valeur_rien();
+}
+
+/* ------------------------------------------------------------------ */
+/* suggestions                                                        */
+
+static int distance(const char *a, const char *b) {
+    int la = (int)strlen(a), lb = (int)strlen(b);
+    if (la > 40 || lb > 40 || abs(la - lb) > 2) return 99;
+    int ligne[42];
+    for (int j = 0; j <= lb; j++) ligne[j] = j;
+    for (int i = 1; i <= la; i++) {
+        int diagonale = ligne[0];
+        ligne[0] = i;
+        for (int j = 1; j <= lb; j++) {
+            int haut = ligne[j];
+            int cout = diagonale + (a[i - 1] != b[j - 1]);
+            if (haut + 1 < cout) cout = haut + 1;
+            if (ligne[j - 1] + 1 < cout) cout = ligne[j - 1] + 1;
+            ligne[j] = cout;
+            diagonale = haut;
+        }
+    }
+    return ligne[lb];
+}
+
+static void proposer(const char *nom, const char *candidat, const char **meilleur, int *score) {
+    int d = distance(nom, candidat);
+    if (d < *score) { *score = d; *meilleur = candidat; }
+}
+
+_Noreturn static void nom_inconnu(const char *debut, const char *nom, Environnement *env, int ligne) {
+    const char *meilleur = NULL;
+    int score = strlen(nom) <= 3 ? 2 : 3;
+    for (Environnement *e = env; e; e = e->parent) {
+        for (int i = 0; i < e->compte; i++) proposer(nom, e->noms[i], &meilleur, &score);
+    }
+    for (size_t i = 0; i < NB_NATIFS_COEUR; i++) proposer(nom, NATIFS_COEUR[i], &meilleur, &score);
+    if (meilleur) erreur_levee_f(ligne, "%s: '%.100s' (vouliez-vous dire '%.100s' ?)", debut, nom, meilleur);
+    erreur_levee_f(ligne, "%s: '%.200s'", debut, nom);
 }
 
 /* ------------------------------------------------------------------ */
@@ -280,218 +423,264 @@ static NatifCache resoudre_natif(const char *nom) {
 
 static void verifier_nombres(Valeur a, Valeur b, const char *op, int ligne) {
     if (!valeur_est_nombre(a) || !valeur_est_nombre(b)) {
-        char msg[128];
-        snprintf(msg, sizeof(msg), "l'operateur '%s' attend des nombres", op);
-        erreur_execution(ligne, msg);
+        erreur_levee_f(ligne, "l'operateur '%s' attend des nombres (recu %s et %s)", op, valeur_nom_type(a), valeur_nom_type(b));
     }
 }
 
-static Valeur evaluer_binaire(Noeud *n, Environnement *env) {
-    if (n->operateur == OP_ET) {
-        Valeur g = evaluer(n->gauche, env);
-        if (!valeur_est_vraie(g)) return g;
-        return evaluer(n->droite, env);
-    }
-    if (n->operateur == OP_OU) {
-        Valeur g = evaluer(n->gauche, env);
-        if (valeur_est_vraie(g)) return g;
-        return evaluer(n->droite, env);
-    }
+_Noreturn static void debordement(int ligne) {
+    erreur_execution(ligne, "resultat trop grand pour un entier (convertir en reel, par exemple x * 1.0)");
+}
 
-    Valeur g = evaluer(n->gauche, env);
-    Valeur d = evaluer(n->droite, env);
+#define TEXTE_MAX ((size_t)1 << 30)
 
-    switch (n->operateur) {
+static Valeur repeter_texte(Valeur texte, int64_t fois, int ligne) {
+    size_t n = texte_entete(texte.comme.texte)->octets;
+    if (fois <= 0 || n == 0) return valeur_texte("");
+    if ((uint64_t)fois > TEXTE_MAX / n) erreur_execution(ligne, "texte trop long");
+    size_t total = n * (size_t)fois;
+    char *r = memoire_allouer(total);
+    for (size_t i = 0; i < total; i += n) memcpy(r + i, texte.comme.texte, n);
+    Valeur v = valeur_texte_n(r, total);
+    free(r);
+    return v;
+}
+
+static Valeur concatener_texte(Valeur g, Valeur d) {
+    char *lg = g.type == V_TEXTE ? NULL : valeur_formater(g);
+    char *ld = d.type == V_TEXTE ? NULL : valeur_formater(d);
+    Valeur v = valeur_texte_concat(lg ? lg : g.comme.texte, lg ? strlen(lg) : texte_entete(g.comme.texte)->octets,
+                                   ld ? ld : d.comme.texte, ld ? strlen(ld) : texte_entete(d.comme.texte)->octets);
+    free(lg);
+    free(ld);
+    return v;
+}
+
+static int comparer(Valeur g, Valeur d, Operateur op, int ligne) {
+    static const char *const noms[] = {"<", ">", "<=", ">="};
+    if (!(g.type == V_TEXTE && d.type == V_TEXTE)) verifier_nombres(g, d, noms[op - OP_INF], ligne);
+    if (g.type == V_REEL || d.type == V_REEL) { /* NaN : toute comparaison est fausse */
+        double x = valeur_comme_reel(g), y = valeur_comme_reel(d);
+        return op == OP_INF ? x < y : op == OP_SUP ? x > y : op == OP_INF_EGAL ? x <= y : x >= y;
+    }
+    int c = valeur_comparer(g, d);
+    return op == OP_INF ? c < 0 : op == OP_SUP ? c > 0 : op == OP_INF_EGAL ? c <= 0 : c >= 0;
+}
+
+static Valeur appliquer(Operateur op, Valeur g, Valeur d, int ligne) {
+    int entiers = g.type == V_ENTIER && d.type == V_ENTIER;
+    long long r;
+    switch (op) {
         case OP_PLUS:
+            if (entiers) {
+                if (__builtin_add_overflow((long long)g.comme.entier, (long long)d.comme.entier, &r)) debordement(ligne);
+                return valeur_entier(r);
+            }
             if (g.type == V_LISTE && d.type == V_LISTE) {
-                Valeur resultat = valeur_liste_vide();
-                for (int i = 0; i < g.comme.liste->compte; i++) liste_ajoute(resultat.comme.liste, g.comme.liste->elements[i]);
-                for (int i = 0; i < d.comme.liste->compte; i++) liste_ajoute(resultat.comme.liste, d.comme.liste->elements[i]);
-                return resultat;
+                Valeur l = valeur_liste_vide();
+                for (int i = 0; i < g.comme.liste->compte; i++) liste_ajoute(l.comme.liste, g.comme.liste->elements[i]);
+                for (int i = 0; i < d.comme.liste->compte; i++) liste_ajoute(l.comme.liste, d.comme.liste->elements[i]);
+                return l;
             }
-            if (g.type == V_TEXTE || d.type == V_TEXTE) {
-                char *sg = valeur_formater(g), *sd = valeur_formater(d);
-                char *r = malloc(strlen(sg) + strlen(sd) + 1);
-                strcpy(r, sg); strcat(r, sd);
-                Valeur v = valeur_texte(r);
-                free(sg); free(sd); free(r);
-                return v;
-            }
-            verifier_nombres(g, d, "+", n->ligne);
-            if (g.type == V_ENTIER && d.type == V_ENTIER) return valeur_entier(asm_add_i64(g.comme.entier, d.comme.entier));
+            if (g.type == V_TEXTE || d.type == V_TEXTE) return concatener_texte(g, d);
+            verifier_nombres(g, d, "+", ligne);
             return valeur_reel(valeur_comme_reel(g) + valeur_comme_reel(d));
 
         case OP_MOINS:
-            verifier_nombres(g, d, "-", n->ligne);
-            if (g.type == V_ENTIER && d.type == V_ENTIER) return valeur_entier(asm_sub_i64(g.comme.entier, d.comme.entier));
+            if (entiers) {
+                if (__builtin_sub_overflow((long long)g.comme.entier, (long long)d.comme.entier, &r)) debordement(ligne);
+                return valeur_entier(r);
+            }
+            verifier_nombres(g, d, "-", ligne);
             return valeur_reel(valeur_comme_reel(g) - valeur_comme_reel(d));
 
         case OP_FOIS:
-            if (g.type == V_TEXTE && d.type == V_ENTIER) {
-                int64_t fois = d.comme.entier;
-                size_t lg = strlen(g.comme.texte);
-                char *r = malloc(lg * (fois > 0 ? fois : 0) + 1);
-                r[0] = '\0';
-                for (int64_t i = 0; i < fois; i++) strcat(r, g.comme.texte);
-                Valeur v = valeur_texte(r);
-                free(r);
-                return v;
+            if (entiers) {
+                if (__builtin_mul_overflow((long long)g.comme.entier, (long long)d.comme.entier, &r)) debordement(ligne);
+                return valeur_entier(r);
             }
-            verifier_nombres(g, d, "*", n->ligne);
-            if (g.type == V_ENTIER && d.type == V_ENTIER) return valeur_entier(asm_mul_i64(g.comme.entier, d.comme.entier));
+            if (g.type == V_TEXTE && d.type == V_ENTIER) return repeter_texte(g, d.comme.entier, ligne);
+            verifier_nombres(g, d, "*", ligne);
             return valeur_reel(valeur_comme_reel(g) * valeur_comme_reel(d));
 
         case OP_DIVISE:
-            verifier_nombres(g, d, "/", n->ligne);
-            if (valeur_comme_reel(d) == 0.0) erreur_execution(n->ligne, "division par zero");
+            verifier_nombres(g, d, "/", ligne);
+            if (valeur_comme_reel(d) == 0.0) erreur_execution(ligne, "division par zero");
             return valeur_reel(valeur_comme_reel(g) / valeur_comme_reel(d));
 
-        case OP_MODULO:
-            verifier_nombres(g, d, "%", n->ligne);
-            if (g.type == V_ENTIER && d.type == V_ENTIER) {
-                if (d.comme.entier == 0) erreur_execution(n->ligne, "division par zero");
-                long long r = g.comme.entier % d.comme.entier;
-                if ((r != 0) && ((r < 0) != (d.comme.entier < 0))) r += d.comme.entier;
+        case OP_MODULO: {
+            verifier_nombres(g, d, "%", ligne);
+            if (valeur_comme_reel(d) == 0.0) erreur_execution(ligne, "division par zero");
+            /* le resultat prend le signe du diviseur, entiers comme reels */
+            if (entiers) {
+                if (d.comme.entier == -1) return valeur_entier(0);
+                r = g.comme.entier % d.comme.entier;
+                if (r != 0 && (r < 0) != (d.comme.entier < 0)) r += d.comme.entier;
                 return valeur_entier(r);
             }
-            if (valeur_comme_reel(d) == 0.0) erreur_execution(n->ligne, "division par zero");
-            return valeur_reel(fmod(valeur_comme_reel(g), valeur_comme_reel(d)));
+            double y = valeur_comme_reel(d), m = fmod(valeur_comme_reel(g), y);
+            if (m != 0.0 && (m < 0) != (y < 0)) m += y;
+            return valeur_reel(m);
+        }
 
         case OP_EGAL: return valeur_booleen(valeur_egales(g, d));
         case OP_DIFFERENT: return valeur_booleen(!valeur_egales(g, d));
-        case OP_INF: verifier_nombres(g, d, "<", n->ligne); return valeur_booleen(valeur_comme_reel(g) < valeur_comme_reel(d));
-        case OP_SUP: verifier_nombres(g, d, ">", n->ligne); return valeur_booleen(valeur_comme_reel(g) > valeur_comme_reel(d));
-        case OP_INF_EGAL: verifier_nombres(g, d, "<=", n->ligne); return valeur_booleen(valeur_comme_reel(g) <= valeur_comme_reel(d));
-        case OP_SUP_EGAL: verifier_nombres(g, d, ">=", n->ligne); return valeur_booleen(valeur_comme_reel(g) >= valeur_comme_reel(d));
+        case OP_INF: case OP_SUP: case OP_INF_EGAL: case OP_SUP_EGAL: return valeur_booleen(comparer(g, d, op, ligne));
         default: break;
     }
-    erreur_execution(n->ligne, "operateur binaire inconnu");
-    return valeur_rien();
+    erreur_execution(ligne, "operateur binaire inconnu");
+}
+
+static Valeur evaluer_binaire(Noeud *n, Environnement *env) {
+    pile_verifier(n->ligne);
+    Valeur g = evaluer(n->gauche, env);
+    if (n->operateur == OP_ET) return valeur_est_vraie(g) ? evaluer(n->droite, env) : g;
+    if (n->operateur == OP_OU) return valeur_est_vraie(g) ? g : evaluer(n->droite, env);
+    int base = g_nb_racines;
+    if (g.type >= V_TEXTE) racine_pousser(g);
+    Valeur d = evaluer(n->droite, env);
+    g_nb_racines = base;
+    return appliquer(n->operateur, g, d, n->ligne);
+}
+
+static Valeur lire_index(Valeur conteneur, Valeur index, int ligne) {
+    if (conteneur.type == V_LISTE) {
+        return conteneur.comme.liste->elements[indice_reel(index, (size_t)conteneur.comme.liste->compte, ligne)];
+    }
+    if (conteneur.type == V_DICO) {
+        exiger_cle(index, ligne);
+        Valeur *v = dico_chercher(conteneur.comme.dico, index);
+        if (v) return *v;
+        char court[80], *cle = valeur_formater(index);
+        snprintf(court, sizeof(court), "%s", cle);
+        free(cle);
+        erreur_levee_f(ligne, "cle absente du dictionnaire: '%s'", court);
+    }
+    if (conteneur.type == V_TEXTE) {
+        return caractere_a(conteneur, indice_reel(index, texte_entete(conteneur.comme.texte)->caracteres, ligne));
+    }
+    erreur_levee_f(ligne, "impossible d'indexer cette valeur (%s)", valeur_nom_type(conteneur));
+}
+
+static Valeur evaluer_appel(Noeud *n, Environnement *env) {
+    int base = g_nb_racines;
+    for (int i = 0; i < n->nb_enfants; i++) racine_pousser(evaluer(n->enfants[i], env));
+    Valeur *args = g_racines + base;
+
+    /* Une fonction du script l'emporte sur un natif du meme nom. Si aucun
+       fichier ne declare ce nom, inutile de la chercher. */
+    GroupeNatif groupe = groupe_natif(n->nom);
+    Valeur resultat;
+    Valeur *cible = NULL;
+    if (!n->natif_force && (groupe == NATIF_AUCUN || symbole_de(n->nom)->declarations > 0)) {
+        cible = environnement_chercher_cache(env, n->nom, &n->cache_niveau, &n->cache_indice);
+    }
+    if (cible && cible->type == V_FONCTION) {
+        resultat = appeler_fonction(cible->comme.fonction, args, n->nb_enfants, n->ligne);
+    } else if (groupe != NATIF_AUCUN) {
+        resultat = executer_native(groupe, n->nom, args, n->nb_enfants, n->ligne);
+    } else if (cible) {
+        erreur_levee_f(n->ligne, "'%.200s' n'est pas une fonction", n->nom);
+    } else {
+        nom_inconnu("fonction inconnue", n->nom, env, n->ligne);
+    }
+    g_nb_racines = base;
+    return resultat;
+}
+
+static Valeur lire_membre(Noeud *n, Environnement *env) {
+    Valeur cible = evaluer(n->cible, env);
+    if (cible.type != V_MODULE) erreur_levee_f(n->ligne, "impossible d'acceder a '%.100s': ce n'est pas un module (%s)", n->nom, valeur_nom_type(cible));
+    Valeur *v = environnement_chercher(cible.comme.module->environnement, n->nom);
+    if (!v) erreur_levee_f(n->ligne, "le module '%.100s' n'exporte pas '%.100s'", cible.comme.module->nom, n->nom);
+    return *v;
 }
 
 static Valeur evaluer(Noeud *n, Environnement *env) {
     switch (n->type) {
         case N_LITTERAL_ENTIER: return valeur_entier(n->entier);
         case N_LITTERAL_REEL: return valeur_reel(n->reel);
-        case N_LITTERAL_TEXTE: return valeur_texte(n->texte);
+        case N_LITTERAL_TEXTE: return n->constante;
         case N_LITTERAL_BOOLEEN: return valeur_booleen(n->booleen);
         case N_LITTERAL_RIEN: return valeur_rien();
 
         case N_VARIABLE: {
-            Valeur v;
-            if (!environnement_obtenir_cache(env, n->nom, &n->cache_niveau, &n->cache_indice, &v)) {
-                char msg[160];
-                snprintf(msg, sizeof(msg), "variable inconnue: '%s'", n->nom);
-                erreur_execution(n->ligne, msg);
-            }
-            return v;
+            Valeur *v = environnement_chercher_cache(env, n->nom, &n->cache_niveau, &n->cache_indice);
+            if (!v) nom_inconnu("variable inconnue", n->nom, env, n->ligne);
+            return *v;
         }
 
         case N_UNAIRE: {
             Valeur v = evaluer(n->expression, env);
-            if (n->operateur == OP_NEG) {
-                if (!valeur_est_nombre(v)) erreur_execution(n->ligne, "impossible d'appliquer '-' a cette valeur");
-                if (v.type == V_ENTIER) return valeur_entier(asm_neg_i64(v.comme.entier));
-                return valeur_reel(-v.comme.reel);
-            }
-            return valeur_booleen(!valeur_est_vraie(v));
+            if (n->operateur == OP_NON) return valeur_booleen(!valeur_est_vraie(v));
+            if (v.type == V_REEL) return valeur_reel(-v.comme.reel);
+            if (v.type != V_ENTIER) erreur_levee_f(n->ligne, "impossible d'appliquer '-' a cette valeur (%s)", valeur_nom_type(v));
+            if (v.comme.entier == INT64_MIN) debordement(n->ligne);
+            return valeur_entier(-v.comme.entier);
         }
 
         case N_BINAIRE: return evaluer_binaire(n, env);
 
         case N_LISTE: {
             Valeur v = valeur_liste_vide();
+            int base = g_nb_racines;
+            racine_pousser(v);
             for (int i = 0; i < n->nb_enfants; i++) liste_ajoute(v.comme.liste, evaluer(n->enfants[i], env));
+            g_nb_racines = base;
+            return v;
+        }
+
+        case N_DICO: {
+            Valeur v = valeur_dico_vide();
+            int base = g_nb_racines;
+            racine_pousser(v);
+            for (int i = 0; i < n->nb_enfants; i += 2) {
+                Valeur cle = evaluer(n->enfants[i], env);
+                exiger_cle(cle, n->enfants[i]->ligne);
+                racine_pousser(cle);
+                Valeur valeur = evaluer(n->enfants[i + 1], env);
+                g_nb_racines--;
+                dico_definir(v.comme.dico, cle, valeur);
+            }
+            g_nb_racines = base;
+            return v;
+        }
+
+        case N_TEXTE_F: {
+            int base = g_nb_racines;
+            Valeur v = valeur_texte("");
+            for (int i = 0; i < n->nb_enfants; i++) {
+                racine_pousser(v);
+                Valeur morceau = evaluer(n->enfants[i], env);
+                g_nb_racines = base;
+                v = concatener_texte(v, morceau);
+            }
             return v;
         }
 
         case N_INDEXATION: {
+            int base = g_nb_racines;
             Valeur conteneur = evaluer(n->cible, env);
+            racine_pousser(conteneur);
             Valeur index = evaluer(n->index, env);
-            if (!valeur_est_nombre(index)) erreur_execution(n->ligne, "index invalide");
-            if (conteneur.type == V_LISTE) {
-                int idx = indice_reel(valeur_comme_reel(index), conteneur.comme.liste->compte, n->ligne);
-                return conteneur.comme.liste->elements[idx];
-            }
-            if (conteneur.type == V_TEXTE) {
-                int taille = (int)strlen(conteneur.comme.texte);
-                int idx = indice_reel(valeur_comme_reel(index), taille, n->ligne);
-                char car[2] = { conteneur.comme.texte[idx], '\0' };
-                return valeur_texte(car);
-            }
-            erreur_execution(n->ligne, "impossible d'indexer cette valeur");
-            return valeur_rien();
+            g_nb_racines = base;
+            return lire_index(conteneur, index, n->ligne);
         }
 
-        case N_APPEL: {
-            Valeur args[64];
-            int nb = n->nb_enfants;
-            if (nb > 64) erreur_execution(n->ligne, "trop d'arguments");
-            for (int i = 0; i < nb; i++) args[i] = evaluer(n->enfants[i], env);
-
-            if (n->cache_natif < 0) n->cache_natif = resoudre_natif(n->nom);
-
-            switch ((NatifCache)n->cache_natif) {
-                case NATIF_CORE: return appeler_native(n->nom, args, nb, n->ligne);
-                case NATIF_MATH: return natifs_math_appeler(n->nom, args, nb, n->ligne);
-                case NATIF_OS: return natifs_os_appeler(n->nom, args, nb, n->ligne);
-                case NATIF_RESEAU: return natifs_reseau_appeler(n->nom, args, nb, n->ligne);
-                case NATIF_GUI: return natifs_gui_appeler(n->nom, args, nb, n->ligne);
-                case NATIF_TEXTE: return natifs_texte_appeler(n->nom, args, nb, n->ligne);
-                case NATIF_TEMPS: return natifs_temps_appeler(n->nom, args, nb, n->ligne);
-                case NATIF_AUCUN: break;
-            }
-
-            Valeur cible;
-            if (!environnement_obtenir_cache(env, n->nom, &n->cache_niveau, &n->cache_indice, &cible)) {
-                char msg[160];
-                snprintf(msg, sizeof(msg), "variable inconnue: '%s'", n->nom);
-                erreur_execution(n->ligne, msg);
-            }
-            if (cible.type != V_FONCTION) {
-                char msg[160];
-                snprintf(msg, sizeof(msg), "'%s' n'est pas une fonction", n->nom);
-                erreur_execution(n->ligne, msg);
-            }
-            return appeler_fonction(cible.comme.fonction, args, nb, n->ligne);
-        }
-
-        case N_ACCES_MEMBRE: {
-            Valeur cible = evaluer(n->cible, env);
-            if (cible.type != V_MODULE) erreur_execution(n->ligne, "impossible d'acceder a un membre: ce n'est pas un module");
-            Valeur v;
-            if (!environnement_obtenir(cible.comme.module->environnement, n->nom, &v)) {
-                char msg[220];
-                snprintf(msg, sizeof(msg), "le module '%s' n'exporte pas '%s'", cible.comme.module->nom, n->nom);
-                erreur_execution(n->ligne, msg);
-            }
-            return v;
-        }
+        case N_APPEL: return evaluer_appel(n, env);
+        case N_ACCES_MEMBRE: return lire_membre(n, env);
 
         case N_APPEL_METHODE: {
-            Valeur cible = evaluer(n->cible, env);
-            if (cible.type != V_MODULE) erreur_execution(n->ligne, "impossible d'appeler un membre: ce n'est pas un module");
-            Valeur fonction_v;
-            if (!environnement_obtenir(cible.comme.module->environnement, n->nom, &fonction_v)) {
-                char msg[220];
-                snprintf(msg, sizeof(msg), "le module '%s' n'exporte pas '%s'", cible.comme.module->nom, n->nom);
-                erreur_execution(n->ligne, msg);
-            }
-            if (fonction_v.type != V_FONCTION) {
-                char msg[220];
-                snprintf(msg, sizeof(msg), "'%s.%s' n'est pas une fonction", cible.comme.module->nom, n->nom);
-                erreur_execution(n->ligne, msg);
-            }
-            Valeur args[64];
-            int nb = n->nb_enfants;
-            if (nb > 64) erreur_execution(n->ligne, "trop d'arguments");
-            for (int i = 0; i < nb; i++) args[i] = evaluer(n->enfants[i], env);
-            return appeler_fonction(fonction_v.comme.fonction, args, nb, n->ligne);
+            Valeur f = lire_membre(n, env);
+            if (f.type != V_FONCTION) erreur_levee_f(n->ligne, "'%.200s' n'est pas une fonction", n->nom);
+            int base = g_nb_racines;
+            racine_pousser(f);
+            for (int i = 0; i < n->nb_enfants; i++) racine_pousser(evaluer(n->enfants[i], env));
+            Valeur r = appeler_fonction(f.comme.fonction, g_racines + base + 1, n->nb_enfants, n->ligne);
+            g_nb_racines = base;
+            return r;
         }
 
-        default:
-            erreur_execution(n->ligne, "noeud d'expression inconnu");
-            return valeur_rien();
+        default: erreur_execution(n->ligne, "noeud d'expression inconnu");
     }
 }
 
@@ -523,7 +712,7 @@ static const char *dossier_executable_cache(void) {
 static void resoudre_bibliotheque_systeme(char *dehors, size_t taille, const char *nom) {
     const char *dossier_exe = dossier_executable_cache();
     snprintf(dehors, taille, "%s/bibliotheque/%s.elg", dossier_exe, nom);
-    FILE *test = fopen(dehors, "rb");
+    FILE *test = ouvrir_fichier(dehors, "rb");
     if (test) { fclose(test); return; }
     snprintf(dehors, taille, "%s/../bibliotheque/%s.elg", dossier_exe, nom);
 }
@@ -534,7 +723,7 @@ static void executer_importation(Noeud *n, Environnement *env) {
         if (!bibliotheque_index_connu(n->texte)) {
             char msg[350];
             snprintf(msg, sizeof(msg),
-                "bibliotheque standard inconnue: '%s' (disponibles: math, os, reseau, gui, texte, temps)",
+                "bibliotheque standard inconnue: '%s' (disponibles: math, os, reseau, gui, texte, temps, web)",
                 n->texte);
             erreur_execution(n->ligne, msg);
         }
@@ -549,16 +738,11 @@ static void executer_importation(Noeud *n, Environnement *env) {
         const char *sep2 = strrchr(n->texte, '\\');
         const char *base = (sep2 && (!sep1 || sep2 > sep1)) ? sep2 : sep1;
         base = base ? base + 1 : n->texte;
-        /* environnement_definir n'accepte plus que des chaines qui vivent
-           aussi longtemps que le programme (elle emprunte le pointeur au
-           lieu de le dupliquer, voir environnement.c) : un tampon de pile
-           ici serait une pendaison de pointeur des le retour de cette
-           fonction. alias_calcule est donc alloue sur le tas (jamais
-           libere, comme le reste du projet, cf. valeur.h). */
-        char *alias_calcule = strdup(base);
-        char *point = strrchr(alias_calcule, '.');
-        if (point) *point = '\0';
-        alias = alias_calcule;
+        size_t longueur = strlen(base);
+        const char *point = strrchr(base, '.');
+        if (point) longueur = (size_t)(point - base);
+        alias = symbole_interner(base, longueur);
+        symbole_de(alias)->declarations++;
     }
 
     Valeur module_existant;
@@ -573,39 +757,31 @@ static void executer_importation(Noeud *n, Environnement *env) {
         erreur_execution(n->ligne, msg);
     }
 
-    FILE *f = fopen(chemin_absolu, "rb");
-    if (!f) {
-        char msg[350];
-        snprintf(msg, sizeof(msg), "impossible d'importer '%s'", n->texte);
-        erreur_execution(n->ligne, msg);
-    }
-    fseek(f, 0, SEEK_END);
-    long taille = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    char *source = malloc(taille + 1);
-    size_t lu = fread(source, 1, (size_t)taille, f);
-    source[lu] = '\0';
-    fclose(f);
+    char *texte = lire_fichier_complet(chemin_absolu, NULL);
+    if (!texte) erreur_levee_f(n->ligne, "impossible d'importer '%.300s'", n->texte);
 
-    ListeJetons jetons = lexer_tokeniser(source);
-    Noeud *programme_module = analyseur_analyser(jetons);
-    Environnement *env_module = environnement_creer(NULL);
+    Appel appel = { NULL, n->ligne, g_source, g_appels };
+    g_appels = &appel;
+    g_source = source_creer(n->texte, texte, n->importation_systeme);
+    Noeud *programme_module = analyseur_analyser(lexer_tokeniser(texte));
+    Environnement *env_module = environnement_creer_permanent();
 
-    char dossier_precedent[4096];
-    snprintf(dossier_precedent, sizeof(dossier_precedent), "%s", g_dossier_actuel);
+    char *dossier_precedent = memoire_dupliquer(g_dossier_actuel);
     obtenir_dossier(g_dossier_actuel, sizeof(g_dossier_actuel), chemin_absolu);
+    g_modules_en_cours = memoire_reallouer(g_modules_en_cours, sizeof(char *) * (size_t)(g_nb_modules_en_cours + 1));
+    g_modules_en_cours[g_nb_modules_en_cours++] = memoire_dupliquer(chemin_absolu);
 
-    if (g_nb_modules_en_cours < MAX_IMPORTS_EN_COURS) {
-        g_modules_en_cours[g_nb_modules_en_cours++] = strdup(chemin_absolu);
-    }
-
+    pile_verifier(n->ligne);
     executer_bloc(programme_module->instructions, programme_module->nb_instructions, env_module);
 
-    if (g_nb_modules_en_cours > 0) g_nb_modules_en_cours--;
+    free(g_modules_en_cours[--g_nb_modules_en_cours]);
     snprintf(g_dossier_actuel, sizeof(g_dossier_actuel), "%s", dossier_precedent);
+    free(dossier_precedent);
+    g_source = appel.source;
+    g_appels = appel.precedent;
 
-    ModuleVal *m = malloc(sizeof(ModuleVal));
-    m->nom = strdup(alias);
+    ModuleVal *m = memoire_allouer(sizeof(ModuleVal));
+    m->nom = alias;
     m->environnement = env_module;
     Valeur v = valeur_module(m);
 
@@ -623,64 +799,225 @@ void interpreteur_definir_hook(HookInstruction hook) {
     hook_avant_instruction = hook;
 }
 
+/* ------------------------------------------------------------------ */
+/* reprise apres erreur                                               */
+
+typedef struct {
+    Essai essai;
+    int racines, portees, modules;
+    Appel *appels;
+    Source *source;
+    char *dossier;
+} Reprise;
+
+static void reprise_ouvrir(Reprise *r) {
+    r->racines = g_nb_racines;
+    r->portees = environnement_profondeur();
+    r->modules = g_nb_modules_en_cours;
+    r->appels = g_appels;
+    r->source = g_source;
+    r->dossier = memoire_dupliquer(g_dossier_actuel);
+    r->essai.message = NULL;
+    r->essai.precedent = g_essai;
+    g_essai = &r->essai;
+}
+
+static void reprise_fermer(Reprise *r) {
+    g_essai = r->essai.precedent;
+    free(r->dossier);
+}
+
+static void reprise_retablir(Reprise *r) {
+    g_nb_racines = r->racines;
+    environnement_retablir(r->portees);
+    while (g_nb_modules_en_cours > r->modules) free(g_modules_en_cours[--g_nb_modules_en_cours]);
+    g_appels = r->appels;
+    g_source = r->source;
+    snprintf(g_dossier_actuel, sizeof(g_dossier_actuel), "%s", r->dossier);
+    reprise_fermer(r);
+}
+
+/* A part, pour que setjmp ne prive pas executer_instruction de ses optimisations. */
+static __attribute__((noinline)) Resultat executer_essaie(Noeud *n, Environnement *env) {
+    Reprise reprise;
+    reprise_ouvrir(&reprise);
+    if (setjmp(reprise.essai.saut) == 0) {
+        Environnement *sous_env = environnement_creer(env);
+        Resultat r = executer_bloc(n->bloc, n->nb_bloc, sous_env);
+        environnement_detruire(sous_env);
+        reprise_fermer(&reprise);
+        return r;
+    }
+    reprise_retablir(&reprise);
+    Environnement *sous_env = environnement_creer(env);
+    if (n->nom) environnement_ajouter(sous_env, n->nom, valeur_texte(reprise.essai.message));
+    free(reprise.essai.message);
+    Resultat r = executer_bloc(n->sinon, n->nb_sinon, sous_env);
+    environnement_detruire(sous_env);
+    return r;
+}
+
+/* Valeur d'une borne ou d'un pas de boucle. */
+static Valeur evaluer_nombre(Noeud *n, Environnement *env) {
+    Valeur v = evaluer(n, env);
+    if (!valeur_est_nombre(v)) erreur_levee_f(n->ligne, "une boucle 'pour' attend des nombres, pas %s", valeur_nom_type(v));
+    return v;
+}
+
+static Resultat executer_tour(Noeud *n, Environnement *env, Valeur v) {
+    Environnement *sous_env = environnement_creer(env);
+    environnement_ajouter(sous_env, n->nom, v);
+    Resultat r = executer_bloc(n->bloc, n->nb_bloc, sous_env);
+    environnement_detruire(sous_env);
+    return r;
+}
+
+static Resultat executer_pour(Noeud *n, Environnement *env) {
+    Valeur depart = evaluer_nombre(n->depart, env);
+    Valeur fin = evaluer_nombre(n->fin, env);
+    Valeur pas = n->pas ? evaluer_nombre(n->pas, env) : valeur_entier(1);
+    if (valeur_comme_reel(pas) == 0.0) erreur_execution(n->ligne, "le pas d'une boucle 'pour' ne peut pas etre zero");
+
+    if (depart.type == V_ENTIER && fin.type == V_ENTIER && pas.type == V_ENTIER) {
+        long long i = depart.comme.entier, dernier = fin.comme.entier, p = pas.comme.entier;
+        while (p > 0 ? i <= dernier : i >= dernier) {
+            Resultat r = executer_tour(n, env, valeur_entier(i));
+            if (r.statut == STATUT_ARRETE) break;
+            if (r.statut == STATUT_RETOURNE) return r;
+            if (__builtin_add_overflow(i, p, &i)) break;
+        }
+        return resultat_normal();
+    }
+
+    /* Multiplier plutot qu'additionner : l'erreur d'arrondi ne s'accumule
+       pas. La tolerance garde la derniere valeur (0.3 de 0 a 0.3 pas 0.1). */
+    double d = valeur_comme_reel(depart), f = valeur_comme_reel(fin), p = valeur_comme_reel(pas);
+    double tolerance = fabs(p) * 1e-9;
+    for (double k = 0;; k++) {
+        double x = d + k * p;
+        if (!(p > 0 ? x <= f + tolerance : x >= f - tolerance)) break;
+        Resultat r = executer_tour(n, env, valeur_reel(x));
+        if (r.statut == STATUT_ARRETE) break;
+        if (r.statut == STATUT_RETOURNE) return r;
+    }
+    return resultat_normal();
+}
+
+static Resultat executer_pour_chaque(Noeud *n, Environnement *env) {
+    Valeur iterable = evaluer(n->expression, env);
+    int base = g_nb_racines;
+    if (iterable.type == V_DICO) iterable = appeler_native("cles", &iterable, 1, n->ligne);
+    if (iterable.type != V_LISTE && iterable.type != V_TEXTE) {
+        erreur_levee_f(n->ligne, "'pour chaque' attend une liste, un dictionnaire ou un texte, pas %s", valeur_nom_type(iterable));
+    }
+    racine_pousser(iterable);
+    Resultat r = resultat_normal();
+    if (iterable.type == V_LISTE) {
+        /* la liste peut changer de taille pendant le parcours */
+        for (int i = 0; i < iterable.comme.liste->compte; i++) {
+            r = executer_tour(n, env, iterable.comme.liste->elements[i]);
+            if (r.statut == STATUT_ARRETE || r.statut == STATUT_RETOURNE) break;
+        }
+    } else {
+        size_t taille = texte_entete(iterable.comme.texte)->octets;
+        for (size_t i = 0; i < taille;) {
+            int32_t code;
+            size_t k = (size_t)utf8_lire(iterable.comme.texte + i, taille - i, &code);
+            r = executer_tour(n, env, valeur_texte_n(iterable.comme.texte + i, k));
+            if (r.statut == STATUT_ARRETE || r.statut == STATUT_RETOURNE) break;
+            i += k;
+        }
+    }
+    g_nb_racines = base;
+    return r.statut == STATUT_RETOURNE ? r : resultat_normal();
+}
+
+static void affecter_index(Noeud *n, Environnement *env) {
+    int base = g_nb_racines;
+    Valeur conteneur = evaluer(n->cible, env);
+    racine_pousser(conteneur);
+    Valeur index = evaluer(n->index, env);
+    racine_pousser(index);
+    Valeur ancienne = valeur_rien();
+    if (n->composee) {
+        ancienne = lire_index(conteneur, index, n->ligne);
+        racine_pousser(ancienne);
+    }
+    Valeur valeur = evaluer(n->expression, env);
+    if (n->composee) valeur = appliquer(n->operateur, ancienne, valeur, n->ligne);
+    g_nb_racines = base;
+
+    if (conteneur.type == V_LISTE) {
+        Liste *l = conteneur.comme.liste;
+        l->elements[indice_reel(index, (size_t)l->compte, n->ligne)] = valeur;
+    } else if (conteneur.type == V_DICO) {
+        exiger_cle(index, n->ligne);
+        dico_definir(conteneur.comme.dico, index, valeur);
+    } else if (conteneur.type == V_TEXTE) {
+        erreur_execution(n->ligne, "un texte ne se modifie pas caractere par caractere (voir texte.remplacer)");
+    } else {
+        erreur_levee_f(n->ligne, "impossible d'indexer cette valeur (%s)", valeur_nom_type(conteneur));
+    }
+}
+
+/* Garde en texte ce qui perdrait de l'information en devenant un nombre :
+   numero de telephone, code postal, "+237...". */
+static Valeur interpreter_saisie(const char *s) {
+    Valeur v;
+    const char *p = *s == '-' ? s + 1 : s;
+    int zero_initial = p[0] == '0' && isdigit((unsigned char)p[1]);
+    if (*s != '+' && !zero_initial && lire_nombre_texte(s, &v)) return v;
+    return valeur_texte(s);
+}
+
 static Resultat executer_instruction(Noeud *n, Environnement *env) {
+    memoire_point_sur();
+    g_ligne = n->ligne;
     if (hook_avant_instruction) hook_avant_instruction(n, env);
     switch (n->type) {
         case N_DECLARATION:
             environnement_definir(env, n->nom, evaluer(n->expression, env));
             return resultat_normal();
 
-        case N_AFFECTATION:
-            if (!environnement_assigner_cache(env, n->nom, &n->cache_niveau, &n->cache_indice, evaluer(n->expression, env))) {
-                char msg[160];
-                snprintf(msg, sizeof(msg), "impossible d'assigner, variable non declaree: '%s'", n->nom);
-                erreur_execution(n->ligne, msg);
-            }
-            return resultat_normal();
-
-        case N_AFFECTATION_INDEX: {
-            Valeur conteneur = evaluer(n->cible, env);
-            Valeur index = evaluer(n->index, env);
-            Valeur valeur = evaluer(n->expression, env);
-            if (conteneur.type != V_LISTE) erreur_execution(n->ligne, "impossible d'indexer cette valeur");
-            if (!valeur_est_nombre(index)) erreur_execution(n->ligne, "index invalide");
-            int idx = indice_reel(valeur_comme_reel(index), conteneur.comme.liste->compte, n->ligne);
-            conteneur.comme.liste->elements[idx] = valeur;
+        case N_AFFECTATION: {
+            Valeur v = evaluer(n->expression, env);
+            Valeur *cible = environnement_chercher_cache(env, n->nom, &n->cache_niveau, &n->cache_indice);
+            if (!cible) nom_inconnu("impossible d'assigner, variable non declaree (ecrire 'soit' la premiere fois)", n->nom, env, n->ligne);
+            *cible = v;
             return resultat_normal();
         }
 
+        case N_AFFECTATION_INDEX:
+            affecter_index(n, env);
+            return resultat_normal();
+
         case N_AFFICHE: {
             for (int i = 0; i < n->nb_enfants; i++) {
-                if (i > 0) printf(" ");
-                char *s = valeur_formater(evaluer(n->enfants[i], env));
-                printf("%s", s);
-                free(s);
+                Valeur v = evaluer(n->enfants[i], env);
+                if (i > 0) putchar(' ');
+                if (v.type == V_TEXTE) {
+                    fwrite(v.comme.texte, 1, texte_entete(v.comme.texte)->octets, stdout);
+                } else {
+                    char *s = valeur_formater(v);
+                    fputs(s, stdout);
+                    free(s);
+                }
             }
-            printf("\n");
+            putchar('\n');
             return resultat_normal();
         }
 
         case N_DEMANDE: {
-            if (n->invite) { printf("%s", n->invite); fflush(stdout); }
-            char ligne_lue[4096];
-            if (!fgets(ligne_lue, sizeof(ligne_lue), stdin)) ligne_lue[0] = '\0';
-            size_t len = strlen(ligne_lue);
-            while (len > 0 && (ligne_lue[len - 1] == '\n' || ligne_lue[len - 1] == '\r')) ligne_lue[--len] = '\0';
-
-            char *fin_parse;
-            long long entier_lu = strtoll(ligne_lue, &fin_parse, 10);
-            if (len > 0 && *fin_parse == '\0') {
-                environnement_definir(env, n->nom, valeur_entier(entier_lu));
-            } else {
-                double reel_lu = strtod(ligne_lue, &fin_parse);
-                if (len > 0 && *fin_parse == '\0') {
-                    environnement_definir(env, n->nom, valeur_reel(reel_lu));
-                } else {
-                    environnement_definir(env, n->nom, valeur_texte(ligne_lue));
-                }
-            }
+            if (n->constante.type == V_TEXTE) fputs(n->constante.comme.texte, stdout);
+            fflush(stdout);
+            char *saisie = lire_ligne_entree();
+            Valeur v = interpreter_saisie(saisie ? saisie : "");
+            free(saisie);
+            environnement_definir(env, n->nom, v);
             return resultat_normal();
         }
+
+        case N_ESSAIE: return executer_essaie(n, env);
 
         case N_SI: {
             for (int i = 0; i < n->nb_branches; i++) {
@@ -711,68 +1048,23 @@ static Resultat executer_instruction(Noeud *n, Environnement *env) {
             return resultat_normal();
         }
 
-        case N_POUR: {
-            Valeur depart = evaluer(n->depart, env);
-            Valeur fin = evaluer(n->fin, env);
-            Valeur pas = n->pas ? evaluer(n->pas, env) : valeur_entier(1);
-            double p = valeur_comme_reel(pas);
-            if (p == 0.0) erreur_execution(n->ligne, "le pas d'une boucle 'pour' ne peut pas etre zero");
-
-            int tout_entier = depart.type == V_ENTIER && fin.type == V_ENTIER && pas.type == V_ENTIER;
-            double valeur_d = valeur_comme_reel(depart);
-            double fin_d = valeur_comme_reel(fin);
-
-            while ((p > 0 && valeur_d <= fin_d) || (p < 0 && valeur_d >= fin_d)) {
-                Environnement *sous_env = environnement_creer(env);
-                Valeur v_boucle = tout_entier ? valeur_entier((int64_t)valeur_d) : valeur_reel(valeur_d);
-                environnement_definir(sous_env, n->nom, v_boucle);
-                Resultat r = executer_bloc(n->bloc, n->nb_bloc, sous_env);
-                environnement_detruire(sous_env);
-                if (r.statut == STATUT_ARRETE) break;
-                if (r.statut == STATUT_RETOURNE) return r;
-                valeur_d += p;
-            }
-            return resultat_normal();
-        }
-
-        case N_POUR_CHAQUE: {
-            Valeur iterable = evaluer(n->expression, env);
-            if (iterable.type == V_LISTE) {
-                for (int i = 0; i < iterable.comme.liste->compte; i++) {
-                    Environnement *sous_env = environnement_creer(env);
-                    environnement_definir(sous_env, n->nom, iterable.comme.liste->elements[i]);
-                    Resultat r = executer_bloc(n->bloc, n->nb_bloc, sous_env);
-                    environnement_detruire(sous_env);
-                    if (r.statut == STATUT_ARRETE) break;
-                    if (r.statut == STATUT_RETOURNE) return r;
-                }
-            } else if (iterable.type == V_TEXTE) {
-                size_t taille = strlen(iterable.comme.texte);
-                for (size_t i = 0; i < taille; i++) {
-                    Environnement *sous_env = environnement_creer(env);
-                    char car[2] = { iterable.comme.texte[i], '\0' };
-                    environnement_definir(sous_env, n->nom, valeur_texte(car));
-                    Resultat r = executer_bloc(n->bloc, n->nb_bloc, sous_env);
-                    environnement_detruire(sous_env);
-                    if (r.statut == STATUT_ARRETE) break;
-                    if (r.statut == STATUT_RETOURNE) return r;
-                }
-            } else {
-                erreur_execution(n->ligne, "'pour chaque' attend une liste ou un texte");
-            }
-            return resultat_normal();
-        }
+        case N_POUR: return executer_pour(n, env);
+        case N_POUR_CHAQUE: return executer_pour_chaque(n, env);
 
         case N_FONCTION_DEF: {
-            FonctionVal *f = malloc(sizeof(FonctionVal));
+            FonctionVal *f = memoire_objet(O_FONCTION, sizeof(FonctionVal));
             f->nom = n->nom;
             f->parametres = n->parametres;
             f->nb_parametres = n->nb_parametres;
             f->bloc = n->bloc;
             f->nb_instructions = n->nb_bloc;
             f->env_definition = env;
+            f->source = g_source;
             environnement_capturer(env);
-            environnement_definir(env, n->nom, valeur_fonction(f));
+            Valeur v;
+            v.type = V_FONCTION;
+            v.comme.fonction = f;
+            environnement_definir(env, n->nom, v);
             return resultat_normal();
         }
 
@@ -812,13 +1104,54 @@ void interpreteur_executer(Noeud *programme, Environnement *globales) {
     executer_bloc(programme->instructions, programme->nb_instructions, globales);
 }
 
+int interpreteur_executer_interactif(const char *texte, Environnement *globales) {
+    Reprise reprise;
+    Source *precedente = g_source;
+    g_source = source_creer("console", texte, 0);
+    reprise_ouvrir(&reprise);
+    if (setjmp(reprise.essai.saut) == 0) {
+        Noeud *programme = analyseur_analyser(lexer_tokeniser(texte));
+        for (int i = 0; i < programme->nb_instructions; i++) {
+            Noeud *n = programme->instructions[i];
+            if (n->type != N_EXPR_INSTRUCTION) { executer_instruction(n, globales); continue; }
+            memoire_point_sur();
+            g_ligne = n->ligne;
+            Valeur v = evaluer(n->expression, globales);
+            if (v.type == V_RIEN) continue;
+            char *s = valeur_formater(v);
+            printf("%s\n", s);
+            free(s);
+        }
+        reprise_fermer(&reprise);
+        g_source = precedente;
+        return 1;
+    }
+    reprise_retablir(&reprise);
+    erreur_afficher(reprise.essai.ligne, reprise.essai.message);
+    free(reprise.essai.message);
+    g_source = precedente;
+    return 0;
+}
+
+Environnement *interpreteur_initialiser(void) {
+    pile_initialiser();
+    memoire_initialiser();
+    return environnement_creer_permanent();
+}
+
 void interpreteur_erreur(int ligne, const char *msg) {
-    erreur_execution(ligne, msg);
+    erreur_lever(ligne, msg);
 }
 
 Valeur interpreteur_appeler(Valeur fonction, Valeur *args, int nb_args, int ligne) {
     if (fonction.type != V_FONCTION) {
-        erreur_execution(ligne, "callback attendu : la valeur fournie n'est pas une fonction");
+        erreur_lever(ligne, "callback attendu : la valeur fournie n'est pas une fonction");
     }
-    return appeler_fonction(fonction.comme.fonction, args, nb_args, ligne);
+    /* Appele depuis la boucle de messages de Windows : une erreur ne doit pas
+       sauter par-dessus elle jusqu'a un 'essaie' exterieur. */
+    Essai *essai = g_essai;
+    g_essai = NULL;
+    Valeur r = appeler_fonction(fonction.comme.fonction, args, nb_args, ligne);
+    g_essai = essai;
+    return r;
 }

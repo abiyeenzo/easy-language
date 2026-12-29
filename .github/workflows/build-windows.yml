@@ -8,7 +8,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -43,7 +43,7 @@ jobs:
           cp packaging/icone.ico packaging/associer_fichiers.ps1 packaging/associer_fichiers.bat dist_windows/
           cp -r exemples dist_windows/
           cp -r bibliotheque dist_windows/
-          cp README.md GUIDE_UTILISATEUR.md CHANGELOG.md dist_windows/
+          cp README.md GUIDE_UTILISATEUR.md CHANGELOG.md LICENSE dist_windows/
           cd dist_windows && zip -r ../EasyLanguage-windows.zip .
 
       - name: Publier le paquet comme artefact de build
@@ -51,16 +51,6 @@ jobs:
         with:
           name: easy-language-windows
           path: |
-            EasyLanguage-windows.zip
-            c/easylang.exe
-            c/easy_debogueur.exe
-            c/easy_editeur.exe
-
-      - name: Creer la release GitHub (uniquement sur un tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
             EasyLanguage-windows.zip
             c/easylang.exe
             c/easy_debogueur.exe
@@ -79,9 +69,31 @@ jobs:
           path: .
 
       - name: Compiler l'installateur avec Inno Setup
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+        uses: Minionguyjpro/Inno-Setup-Action@b8e8eb5936437c243592fda645c96dfc6488c275 # v1.2.2
         with:
           path: packaging/installateur.iss
+
+      - name: Installer comme un utilisateur
+        shell: pwsh
+        run: |
+          $p = Start-Process dist_installateur\EasyLanguage-installateur.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          exit $p.ExitCode
+
+      - name: Essayer la version installee
+        shell: pwsh
+        run: ./packaging/essai_windows.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Capture "$PWD\editeur.png"
+
+      - name: Verifier les exemples du guide
+        shell: bash
+        run: sh c/tests/verifier_guide.sh
+
+      - name: Garder la capture de l'editeur
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-editeur
+          path: editeur.png
+          if-no-files-found: ignore
 
       - name: Publier l'installateur comme artefact de build
         uses: actions/upload-artifact@v4
@@ -89,8 +101,29 @@ jobs:
           name: easy-language-installateur
           path: dist_installateur/EasyLanguage-installateur.exe
 
-      - name: Ajouter l'installateur a la release GitHub (uniquement sur un tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  # Seul ce job peut ecrire dans le depot.
+  publication:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installateur
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          files: dist_installateur/EasyLanguage-installateur.exe
+          name: easy-language-windows
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: easy-language-installateur
+
+      - name: Creer la release GitHub
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            EasyLanguage-windows.zip
+            c/easylang.exe
+            c/easy_debogueur.exe
+            c/easy_editeur.exe
+            EasyLanguage-installateur.exe

@@ -402,6 +402,7 @@
 <nav>
   <div class="colonne">
     <div class="marque"><img src="assets/logo.png" alt=""> Easy Language</div>
+    <a class="lien" href="essayer/">Essayer</a>
     <a class="lien" href="#fonctionnalites">Fonctionnalites</a>
     <a class="lien" href="#documentation">Documentation</a>
     <a class="lien" href="#journal">Journal</a>
@@ -424,6 +425,7 @@
     <p class="tagline">Un langage de programmation interprete, avec des mots-cles en francais. Coeur ecrit en C pur, editeur graphique et debogueur inclus, aucune dependance a installer sous Windows.</p>
     <div class="heros-boutons">
       <a class="bouton-principal" href="#telecharger">Telecharger pour Windows</a>
+      <a class="bouton-secondaire" href="essayer/">Essayer en ligne</a>
       <a class="bouton-secondaire" href="#documentation">Voir la documentation</a>
     </div>
   </div>
@@ -434,7 +436,7 @@
     <div class="stat"><span class="valeur">~30x</span><span class="label">plus rapide que notre prototype Python d'origine</span></div>
     <div class="stat"><span class="valeur">100%</span><span class="label">C et assembleur, zero dependance</span></div>
     <div class="stat"><span class="valeur">3</span><span class="label">outils : interpreteur, debogueur, editeur</span></div>
-    <div class="stat"><span class="valeur">0</span><span class="label">donnee collectee, tout fonctionne hors ligne</span></div>
+    <div class="stat"><span class="valeur">0</span><span class="label">donnee collectee, fonctionne hors ligne</span></div>
   </div>
 </div>
 
@@ -583,7 +585,7 @@ ajoute(fruits, <span class="str">"kiwi"</span>)
 
 <span class="kw">affiche</span> math.racine(2)
 <span class="kw">affiche</span> os.fichier_existe(<span class="str">"notes.txt"</span>)</code></pre>
-  <p><code>importe &lt;nom&gt;</code> (sans guillemets) resout un module de la bibliotheque standard, ou qu'il se trouve le script (a la difference de <code>importe "chemin.elg"</code>, reserve a vos propres fichiers). Liste aussi disponible via <code>easylang --aide modules</code>. Equivalent reduit des modules Python <code>math</code>, <code>os</code> et <code>socket</code>, plus des boites de dialogue simples : <code>math</code> (racine, puissance, sin/cos/tan, abs, plancher/plafond/arrondi, log/exp, alea, min/max, PI, E), <code>os</code> (fichier_existe, lire_fichier, ecrire_fichier, ajouter_fichier, supprimer_fichier, repertoire_courant, variable_environnement, horodatage, dormir), <code>reseau</code> (client TCP : connecter/envoyer/recevoir/fermer), <code>gui</code> (message/question : vraies boites Win32 sous Windows, repli console ailleurs), <code>texte</code> (decouper, joindre, remplacer, majuscules/minuscules, rogner, commence_par/finit_par, sous_texte, inverse, position, contient_texte), <code>temps</code> (maintenant, annee/mois/jour/heure/minute/seconde, jour_semaine, formater avec les codes strftime standards).</p>
+  <p><code>importe &lt;nom&gt;</code> (sans guillemets) resout un module de la bibliotheque standard, ou qu'il se trouve le script (a la difference de <code>importe "chemin.elg"</code>, reserve a vos propres fichiers). Liste aussi disponible via <code>easylang --aide modules</code>. Equivalent reduit des modules Python <code>math</code>, <code>os</code> et <code>socket</code>, plus des boites de dialogue simples : <code>math</code> (racine, puissance, sin/cos/tan, abs, plancher/plafond/arrondi, log/exp, alea, min/max, PI, E), <code>os</code> (fichier_existe, lire_fichier, ecrire_fichier, ajouter_fichier, supprimer_fichier, repertoire_courant, variable_environnement, horodatage, dormir), <code>reseau</code> (client TCP : connecter/envoyer/recevoir/fermer), <code>gui</code> (message/question : vraies boites Win32 sous Windows, repli console ailleurs), <code>texte</code> (decouper, joindre, remplacer, majuscules/minuscules, rogner, commence_par/finit_par, sous_texte, inverse, position, contient_texte), <code>temps</code> (maintenant, annee/mois/jour/heure/minute/seconde, jour_semaine, formater avec les codes strftime standards), <code>web</code> (lire une page, servir un petit site local, echapper).</p>
   </details>
 
   <details>
@@ -635,6 +637,13 @@ ajoute(fruits, <span class="str">"kiwi"</span>)
   </div>
 
   <div class="journal">
+    <div class="version">
+      <div class="version-entete">
+        <span class="version-numero">v1.1.0</span>
+        <span class="version-date">29 decembre 2026</span>
+      </div>
+      <p>Dictionnaires, gestion des erreurs avec <code>essaie</code> / <code>attrape</code>, texte a trous <code>f"..."</code>, console interactive et module <code>web</code> (lire une page, creer un petit site). Le langage s'essaie maintenant <a href="essayer/">dans le navigateur</a>. Memoire rendue pendant l'execution, accents geres partout, messages d'erreur plus clairs. Guide reecrit pour les debutants. 343 tests au total.</p>
+    </div>
     <div class="version">
       <div class="version-entete">
         <span class="version-numero">v1.0.9</span>
@@ -716,27 +725,24 @@ ajoute(fruits, <span class="str">"kiwi"</span>)
   </div>
 
   <div class="politique">
-    <h3>Droits d'auteur</h3>
-    <p>Easy Language, son code source, sa documentation, son logo et ses executables sont la propriete exclusive d'Abiye Enzo et de AE Corporation. Tous droits reserves.</p>
+    <h3>Licence MIT</h3>
+    <p>Easy Language est un logiciel libre, cree par Abiye Enzo / AE Corporation.</p>
 
-    <h3>Utilisations autorisees</h3>
+    <h3>Ce que vous pouvez faire</h3>
     <ul>
-      <li>Consulter le code source publie sur ce depot.</li>
-      <li>Utiliser les executables distribues officiellement (page Releases) a titre personnel, pour ecrire et executer des programmes Easy Language.</li>
+      <li>L'utiliser gratuitement, chez vous, a l'ecole ou au travail.</li>
+      <li>Lire le code, le modifier et le redistribuer.</li>
+      <li>L'integrer dans un produit commercial.</li>
     </ul>
 
-    <h3>Utilisations interdites sans accord ecrit</h3>
-    <ul>
-      <li>Redistribuer le code source ou les executables.</li>
-      <li>Modifier, sous-licencier ou creer des oeuvres derivees.</li>
-      <li>Tout usage commercial.</li>
-    </ul>
+    <h3>La seule condition</h3>
+    <p>Garder le texte de la licence et le nom de l'auteur dans les copies.</p>
 
     <h3>Garantie</h3>
     <p>Le logiciel est fourni en l'etat, sans garantie d'aucune sorte. Abiye Enzo et AE Corporation ne pourront etre tenus responsables d'un dommage resultant de son utilisation.</p>
 
     <h3>Confidentialite</h3>
-    <p>Easy Language ne collecte aucune donnee et ne se connecte a aucun serveur. L'interpreteur, le debogueur et l'editeur fonctionnent entierement hors ligne.</p>
+    <p>Easy Language ne collecte aucune donnee. L'interpreteur, le debogueur et l'editeur fonctionnent sans connexion. Deux cas utilisent internet : l'editeur demande a GitHub, au demarrage, s'il existe une nouvelle version (sans envoyer vos programmes), et un programme qui utilise les modules <code>web</code> ou <code>reseau</code> contacte les adresses qu'il indique.</p>
 
     <p class="copyright">Copyright (C) 2026 Abiye Enzo / AE Corporation. Texte complet : <a href="https://github.com/abiyeenzo/easy-language/blob/main/LICENSE">LICENSE</a> sur le depot GitHub.</p>
   </div>
@@ -756,7 +762,7 @@ ajoute(fruits, <span class="str">"kiwi"</span>)
 </main>
 
 <footer>
-  <div>Copyright (C) 2026 Abiye Enzo / AE Corporation. Tous droits reserves.</div>
+  <div>Copyright (C) 2026 Abiye Enzo / AE Corporation. Licence MIT.</div>
   <div><a href="https://github.com/abiyeenzo/easy-language">github.com/abiyeenzo/easy-language</a></div>
 </footer>
 

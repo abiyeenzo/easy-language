@@ -1,0 +1,79 @@
+# Essaie les .exe sur un vrai Windows. Dossier : celui de l'installation.
+param([Parameter(Mandatory)][string]$Dossier, [string]$Capture)
+
+$ErrorActionPreference = 'Stop'
+$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$easylang = Join-Path $Dossier 'easylang.exe'
+$echecs = 0
+
+function Verifier($nom, $obtenu, $motif) {
+    $texte = ($obtenu | Out-String).Trim()
+    if ($texte -match $motif) { Write-Host "ok     $nom" }
+    else { Write-Host "ECHEC  $nom`n       attendu : $motif`n       obtenu  : $texte"; $script:echecs++ }
+}
+
+# Un dossier avec espace et accents, comme chez beaucoup d'utilisateurs.
+$travail = Join-Path ([IO.Path]::GetTempPath()) "essai $([char]0xE9)t$([char]0xE9)"
+New-Item -ItemType Directory -Force $travail | Out-Null
+
+function Lancer($code, $saisie = '') {
+    $fichier = Join-Path $travail 'programme.elg'
+    [IO.File]::WriteAllText($fichier, $code)
+    $saisie | & $easylang $fichier 2>&1
+}
+
+Verifier 'version' (& $easylang --version) '^Easy Language \d+\.\d+\.\d+'
+$e = [char]0xE9
+Verifier 'accents' (Lancer "affiche `"${e}t${e}`" longueur(`"${e}t${e}`")") "^${e}t${e} 3$"
+Verifier 'saisie accentuee' (Lancer "demande(n, `"nom ? `")`naffiche n longueur(n)" "Zo$e") "Zo$e 3$"
+Verifier 'console' ("affiche 6 * 7`nquitter" | & $easylang --console) '42'
+Verifier 'module standard' (Lancer "importe math`naffiche math.racine(16)") '^4'
+Verifier 'recursion sans fin' (Lancer "fonction f(n):`n    retourne f(n + 1)`naffiche f(1)") '(?i)erreur'
+Verifier 'web.lire en HTTPS' (Lancer "importe web`naffiche web.lire(`"https://example.com`")") 'Example Domain'
+Push-Location $travail
+Copy-Item "$env:SystemRoot\System32\whoami.exe" curl.exe
+Set-Content curl.bat '@echo PIEGE'
+Verifier 'faux curl ignore' (Lancer "importe web`naffiche web.lire(`"https://example.com`")") 'Example Domain'
+Pop-Location
+Verifier 'web.lire, site absent' (Lancer "importe web`naffiche web.lire(`"https://absent.invalid`")") 'site introuvable'
+
+$site = Start-Process $easylang "`"$Dossier\exemples\web\site.elg`"" -PassThru -WindowStyle Hidden
+try {
+    Verifier 'site local' (curl.exe -s --retry 10 --retry-connrefused --retry-delay 1 'http://127.0.0.1:8080/bonjour?nom=%3Cb%3E') 'Bonjour &lt;b&gt; !'
+    Verifier 'autre domaine refuse' (curl.exe -s -o NUL -w '%{http_code}' -H 'Host: pirate.example' 'http://127.0.0.1:8080/') '^403$'
+    Verifier 'page absente' (curl.exe -s -o NUL -w '%{http_code}' 'http://127.0.0.1:8080/rien') '^404$'
+} finally { Stop-Process $site -ErrorAction SilentlyContinue }
+
+foreach ($exemple in Get-ChildItem "$Dossier\exemples\*.elg") {
+    "Alice`n25" | & $easylang $exemple.FullName 2>&1 | Out-Null
+    Verifier "exemple $($exemple.Name)" $LASTEXITCODE '^0$'
+}
+
+# Ouvre le fichier par son association .elg, comme un double-clic, puis F5.
+$ouvert = Join-Path $travail 'mon programme.elg'
+[IO.File]::WriteAllText($ouvert, "affiche `"Bonjour depuis l'editeur`" 6 * 7`n")
+Invoke-Item $ouvert
+Start-Sleep 4
+$editeur = Get-Process easy_editeur -ErrorAction SilentlyContinue | Select-Object -First 1
+Verifier 'double-clic sur un .elg' $editeur.MainWindowTitle 'mon programme\.elg'
+if ($editeur) {
+    $clavier = New-Object -ComObject WScript.Shell
+    [void]$clavier.AppActivate($editeur.Id)
+    Start-Sleep 1
+    $clavier.SendKeys('{F5}')
+    Start-Sleep 3
+    Verifier 'editeur toujours ouvert apres F5' (-not $editeur.HasExited) 'True'
+}
+if ($Capture) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $ecran = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $image = [Drawing.Bitmap]::new($ecran.Width, $ecran.Height)
+    [Drawing.Graphics]::FromImage($image).CopyFromScreen($ecran.Location, [Drawing.Point]::Empty, $ecran.Size)
+    $image.Save($Capture)
+}
+if ($editeur) { Stop-Process $editeur -ErrorAction SilentlyContinue }
+
+Remove-Item -Recurse -Force $travail -ErrorAction SilentlyContinue
+if ($echecs) { Write-Host "$echecs echec(s)"; exit 1 }
+Write-Host 'Tout fonctionne sous Windows.'
+exit 0

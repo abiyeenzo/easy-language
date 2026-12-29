@@ -1,24 +1,21 @@
-Copyright (C) 2026 Abiye Enzo / AE Corporation. Tous droits reserves.
+MIT License
 
-Le code source, la documentation, le logo et tous les executables de ce
-depot ("Easy Language") sont la propriete exclusive d'Abiye Enzo et de
-AE Corporation.
+Copyright (c) 2026 Abiye Enzo / AE Corporation
 
-Aucune partie de ce logiciel ne peut etre copiee, modifiee, distribuee,
-sous-licenciee ou utilisee, en tout ou en partie, sous quelque forme que
-ce soit, sans l'autorisation ecrite prealable d'Abiye Enzo / AE
-Corporation, sauf dans les cas suivants :
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-- consultation du code source publie sur ce depot ;
-- utilisation personnelle des executables distribues officiellement
-  (page "Releases" du depot) pour ecrire et executer des programmes
-  Easy Language.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-Toute autre utilisation, y compris la redistribution du code source ou
-des executables, la creation d'oeuvres derivees, ou l'usage commercial,
-est interdite sans accord ecrit prealable.
-
-CE LOGICIEL EST FOURNI "EN L'ETAT", SANS GARANTIE D'AUCUNE SORTE,
-EXPRESSE OU IMPLICITE. EN AUCUN CAS ABIYE ENZO OU AE CORPORATION NE
-POURRONT ETRE TENUS RESPONSABLES DE TOUT DOMMAGE RESULTANT DE
-L'UTILISATION DE CE LOGICIEL.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -2,28 +2,28 @@
 # importe "bibliotheque/temps.elg" comme temps ; temps.formater(temps.maintenant() "%Y-%m-%d").
 
 fonction maintenant():
-    retourne maintenant()
+    retourne natif.maintenant()
 
 fonction annee(horodatage):
-    retourne annee(horodatage)
+    retourne natif.annee(horodatage)
 
 fonction mois(horodatage):
-    retourne mois(horodatage)
+    retourne natif.mois(horodatage)
 
 fonction jour(horodatage):
-    retourne jour(horodatage)
+    retourne natif.jour(horodatage)
 
 fonction heure(horodatage):
-    retourne heure(horodatage)
+    retourne natif.heure(horodatage)
 
 fonction minute(horodatage):
-    retourne minute(horodatage)
+    retourne natif.minute(horodatage)
 
 fonction seconde(horodatage):
-    retourne seconde(horodatage)
+    retourne natif.seconde(horodatage)
 
 fonction jour_semaine(horodatage):
-    retourne jour_semaine(horodatage)
+    retourne natif.jour_semaine(horodatage)
 
 fonction formater(horodatage motif):
-    retourne formater(horodatage motif)
+    retourne natif.formater(horodatage motif)

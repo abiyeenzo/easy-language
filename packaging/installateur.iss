@@ -5,7 +5,7 @@
 ; sont deja compiles (cf. packaging/README.md, cible "make windows").
 
 #define MyAppName "Easy Language"
-#define MyAppVersion "1.0.9"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "AE Corporation"
 #define MyAppURL "https://github.com/abiyeenzo/easy-language"
 #define MyAppExeEditeur "easy_editeur.exe"
@@ -18,7 +18,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-AppCopyright=Copyright (C) 2026 Abiye Enzo. Tous droits reserves.
+AppCopyright=Copyright (C) 2026 Abiye Enzo. Licence MIT.
 ; Installation dans le profil utilisateur : aucun droit administrateur
 ; requis, coherent avec l'association de fichiers (HKCU) faite plus bas.
 DefaultDirName={userpf}\{#MyAppName}

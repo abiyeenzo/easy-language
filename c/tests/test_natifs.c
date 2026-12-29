@@ -250,7 +250,7 @@ static void test_bibliotheque_math(void) {
         "affiche math.max(3 9)\n"
         "affiche math.PI\n",
         NULL, "../../bibliotheque");
-    VERIFIER_EGAL_STR(r.sortie, "4\n9\n3.14159\n");
+    VERIFIER_EGAL_STR(r.sortie, "4\n9\n3.14159265358979\n");
     executer_script_liberer(r);
 }
 
@@ -279,6 +279,50 @@ static void test_bibliotheque_gui(void) {
         NULL, "../../bibliotheque");
     VERIFIER_CONTIENT(r.sortie, "M");
     executer_script_liberer(r);
+}
+
+/* --- web --- */
+
+static void test_web_serveur(void) {
+    int port = 20000 + (int)(getpid() % 20000);
+    char commande[2400];
+    snprintf(commande, sizeof(commande),
+        "f=$(mktemp); cat > $f <<'FIN'\n"
+        "importe web\n"
+        "fonction page(v):\n"
+        "    si v[\"chemin\"] == \"/boum\" alors:\n"
+        "        retourne 1 / 0\n"
+        "    si v[\"chemin\"] == \"/nom\" alors:\n"
+        "        retourne v[\"methode\"] + \" \" + web.echapper(v[\"parametres\"][\"n\"])\n"
+        "web.servir(%d page)\n"
+        "FIN\n"
+        "../easylang $f >/dev/null 2>&1 & p=$!; sleep 0.5; u=http://127.0.0.1:%d\n"
+        "curl -s \"$u/nom?n=%%C3%%A9t%%C3%%A9+%%3Cb%%3E\"; echo\n"
+        "curl -s -d n=Awa $u/nom; echo\n"
+        "curl -s -o /dev/null -w '%%{http_code}\\n' $u/boum\n"
+        "curl -s -o /dev/null -w '%%{http_code}\\n' $u/absente\n"
+        "code() { curl -s -o /dev/null -w '%%{http_code}\n' \"$@\"; }\n"
+        "code -H 'Host: pirate.example' $u/nom?n=1\n"
+        "code -H 'Host: localhost.pirate.example' $u/nom?n=1\n"
+        "code -H 'Origin: https://pirate.example' -d n=1 $u/nom\n"
+        "code -H 'Origin: null' -d n=1 $u/nom\n"
+        "code -H \"Host: LocalHost:%d\" -H \"Origin: $u\" -d n=1 $u/nom\n"
+        "kill $p; rm -f $f", port, port, port);
+    char sortie[512];
+    FILE *p = popen(commande, "r");
+    size_t n = fread(sortie, 1, sizeof(sortie) - 1, p);
+    sortie[n] = '\0';
+    pclose(p);
+    VERIFIER_EGAL_STR(sortie, "GET \u00e9t\u00e9 &lt;b&gt;\nPOST Awa\n500\n404\n403\n403\n403\n403\n200\n");
+}
+
+static void test_web_erreurs(void) {
+    ResultatExecution r = X("importe web\nweb.lire(\"fichier\")\n");
+    VERIFIER_CONTIENT(r.sortie, "http://"); executer_script_liberer(r);
+    r = X("importe web\nweb.lire(\"http://a b\")\n");
+    VERIFIER_CONTIENT(r.sortie, "adresse web invalide"); executer_script_liberer(r);
+    r = X("importe web\nfonction p(v):\n    retourne 1\nweb.servir(0 p)\n");
+    VERIFIER_CONTIENT(r.sortie, "entre 1 et 65535"); executer_script_liberer(r);
 }
 
 void executer_tests_natifs(void) {
@@ -310,4 +354,7 @@ void executer_tests_natifs(void) {
     test_bibliotheque_os();
     test_bibliotheque_reseau();
     test_bibliotheque_gui();
+
+    test_web_serveur();
+    test_web_erreurs();
 }

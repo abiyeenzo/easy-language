@@ -1,0 +1,33 @@
+# Bibliotheque web : lire une page et creer un petit site.
+# importe web ; web.lire("https://example.com") ; web.servir(8080 page)
+
+# Contenu d'une page, sous forme de texte.
+fonction lire(adresse):
+    retourne natif.web_lire(adresse)
+
+# A utiliser sur tout texte venu d'un visiteur avant de le mettre dans une page.
+fonction echapper(contenu):
+    retourne natif.web_echapper(contenu)
+
+# Appelle page(visite) a chaque visite et envoie le texte retourne. visite
+# contient "chemin", "parametres" et "methode". Retourner rien donne une page
+# "introuvable". Le site n'est visible que depuis cet ordinateur.
+fonction servir(port page):
+    soit serveur = natif.web_ecouter(port)
+    affiche f"Votre site est pret : http://localhost:{port}"
+    affiche "Pour l'arreter : Ctrl + C"
+    tantque vrai alors:
+        soit visite = natif.web_attendre(serveur)
+        si visite != rien alors:
+            soit code = 200
+            soit contenu = rien
+            essaie:
+                contenu = page(visite)
+                si contenu == rien alors:
+                    code = 404
+                    contenu = "<h1>Page introuvable</h1>"
+            attrape e:
+                affiche "Erreur dans la page" visite["chemin"] ":" e
+                code = 500
+                contenu = "<h1>Erreur dans le programme</h1><p>Le detail est affiche dans la console.</p>"
+            natif.web_repondre(visite["connexion"] code contenu)

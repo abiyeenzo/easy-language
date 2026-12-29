@@ -2,6 +2,42 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [1.1.0] - 2026-12-29
+
+### Ajoute
+- Dictionnaires : `{"a": 1}`, `cles`, `valeurs`, `obtenir`.
+- Gestion des erreurs : `essaie` / `attrape`, et `leve(message)`.
+- Texte a trous : `f"Bonjour {nom}"`.
+- Affectations `+= -= *= /= %=`, `trier`, `type`, `arguments()`.
+- Console interactive : `easylang --console`.
+- Module `web` : `lire` (HTTP et HTTPS), `servir` (petit site local) et
+  `echapper`.
+- Version navigateur, pour essayer le langage sans rien installer
+  (`site/essayer`, `make navigateur`).
+- Suggestions sur les fautes de frappe ("vouliez-vous dire ... ?"), ligne
+  fautive recopiee et liste des appels en cours.
+
+### Modifie
+- Licence : le projet passe sous licence MIT.
+- Ramasse-miettes : la memoire est rendue pendant l'execution.
+- Un calcul entier qui depasse 64 bits donne une erreur, plus un faux resultat.
+- Textes geres en UTF-8 : `longueur("été")` vaut 3, accents
+  compris.
+- `demande` garde en texte les saisies comme `0612345678`.
+- Guide de l'utilisateur reecrit pour les debutants ; chacun de ses exemples
+  est execute par `make tests`.
+
+### Corrige
+- Double-cliquer sur un fichier `.elg` l'ouvre dans l'editeur, au lieu d'un
+  onglet vide.
+
+### Securite
+- `web.servir` refuse les visites qui passent par un autre nom de domaine et
+  les formulaires envoyes par un autre site ; un visiteur trop lent est coupe.
+- Windows : `web.lire` ne lance que le `curl.exe` du systeme, jamais un fichier
+  du meme nom place a cote du programme.
+- Editeur : chemins tres longs et fichiers geants ne debordent plus en memoire.
+
 ## [1.0.9] - 2026-09-25
 
 ### Corrige

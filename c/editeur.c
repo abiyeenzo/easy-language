@@ -31,7 +31,7 @@
 
 #include "ressources.h"
 
-#define VERSION_EDITEUR "1.0.9"
+#define VERSION_EDITEUR "1.1.0"
 #define VERSION_EDITEUR_WIDE_(s) L##s
 #define VERSION_EDITEUR_WIDE(s) VERSION_EDITEUR_WIDE_(s)
 #define VERSION_EDITEUR_L VERSION_EDITEUR_WIDE(VERSION_EDITEUR)
@@ -124,6 +124,15 @@ static void definir_statut(const wchar_t *texte);
 /* dans %APPDATA%\EasyLanguage\editeur.log, consultable depuis le menu */
 /* Aide > Voir le journal. */
 
+/* _snwprintf ne termine pas le texte quand il est coupe. */
+static void formater(wchar_t *dehors, size_t taille, const wchar_t *format, ...) {
+    va_list args;
+    va_start(args, format);
+    _vsnwprintf(dehors, taille, format, args);
+    va_end(args);
+    dehors[taille - 1] = L'\0';
+}
+
 static wchar_t g_chemin_journal[MAX_PATH] = L"";
 
 static void initialiser_journal(void) {
@@ -132,9 +141,9 @@ static void initialiser_journal(void) {
     if (longueur == 0 || longueur >= MAX_PATH) return;
 
     wchar_t dossier[MAX_PATH];
-    _snwprintf(dossier, MAX_PATH, L"%s\\EasyLanguage", appdata);
+    formater(dossier, MAX_PATH, L"%s\\EasyLanguage", appdata);
     CreateDirectoryW(dossier, NULL);
-    _snwprintf(g_chemin_journal, MAX_PATH, L"%s\\editeur.log", dossier);
+    formater(g_chemin_journal, MAX_PATH, L"%s\\editeur.log", dossier);
 
     /* evite une croissance illimitee : on repart de zero au-dela de 2 Mo */
     WIN32_FILE_ATTRIBUTE_DATA info;
@@ -218,7 +227,7 @@ static LONG WINAPI filtre_exception_non_geree(EXCEPTION_POINTERS *info) {
     }
 
     wchar_t message[300];
-    _snwprintf(message, 300,
+    formater(message, 300,
         L"Easy Language a rencontre un probleme et doit se fermer.\n\nDetails enregistres dans :\n%s",
         g_chemin_journal);
     MessageBoxW(NULL, message, L"Easy Language - Erreur", MB_ICONERROR);
@@ -360,7 +369,7 @@ static LRESULT CALLBACK proc_gouttiere(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         int y = 0;
         for (int ligne = premiere_ligne; ligne < nb_lignes && y < rc.bottom; ligne++) {
             wchar_t texte[16];
-            _snwprintf(texte, 16, L"%d", ligne + 1);
+            formater(texte, 16, L"%d", ligne + 1);
             RECT zone = { 0, y, rc.right - 8, y + hauteur_ligne };
             DrawTextW(dc, texte, -1, &zone, DT_RIGHT | DT_SINGLELINE | DT_NOCLIP);
             y += hauteur_ligne;
@@ -402,7 +411,7 @@ static void mettre_a_jour_etiquette_onglet(int index) {
     const wchar_t *nom = chemin[0] ? wcsrchr(chemin, L'\\') : NULL;
     nom = nom ? nom + 1 : (chemin[0] ? chemin : L"Sans titre");
     wchar_t etiquette[MAX_PATH + 4];
-    _snwprintf(etiquette, MAX_PATH + 4, L"%s%s", nom, g_documents[index].modifie ? L" *" : L"");
+    formater(etiquette, MAX_PATH + 4, L"%s%s", nom, g_documents[index].modifie ? L" *" : L"");
 
     TCITEMW item;
     memset(&item, 0, sizeof(item));
@@ -539,7 +548,7 @@ static void peupler_arborescence(const wchar_t *dossier) {
     TreeView_InsertItem(g_arborescence, &is);
 
     wchar_t motif[MAX_PATH];
-    _snwprintf(motif, MAX_PATH, L"%s\\*", dossier);
+    formater(motif, MAX_PATH, L"%s\\*", dossier);
     WIN32_FIND_DATAW donnee;
     HANDLE h = FindFirstFileW(motif, &donnee);
     if (h == INVALID_HANDLE_VALUE) return;
@@ -558,7 +567,7 @@ static void peupler_arborescence(const wchar_t *dossier) {
         g_arbo_est_dossier[idx] = est_dossier;
 
         wchar_t etiquette[MAX_PATH + 4];
-        _snwprintf(etiquette, MAX_PATH + 4, est_dossier ? L"[%s]" : L"%s", donnee.cFileName);
+        formater(etiquette, MAX_PATH + 4, est_dossier ? L"[%s]" : L"%s", donnee.cFileName);
         is.item.pszText = etiquette;
         is.item.lParam = (LPARAM)idx;
         TreeView_InsertItem(g_arborescence, &is);
@@ -576,7 +585,7 @@ static void gerer_clic_arborescence(int idx) {
     if (idx < 0 || idx >= g_arbo_compte) return;
 
     wchar_t chemin[MAX_PATH];
-    _snwprintf(chemin, MAX_PATH, L"%s\\%s", g_arbo_dossier_base, g_arbo_noms[idx]);
+    formater(chemin, MAX_PATH, L"%s\\%s", g_arbo_dossier_base, g_arbo_noms[idx]);
     if (g_arbo_est_dossier[idx]) {
         demander_rafraichissement_arborescence(chemin);
     } else if (!charger_fichier(chemin)) {
@@ -611,7 +620,7 @@ static void mettre_a_jour_position_curseur(void) {
     LRESULT ligne = SendMessageW(g_editeur, EM_LINEFROMCHAR, (WPARAM)debut, 0);
     LRESULT index_ligne = SendMessageW(g_editeur, EM_LINEINDEX, (WPARAM)ligne, 0);
     wchar_t texte[64];
-    _snwprintf(texte, 64, L"Ligne %ld, Col %ld", (long)ligne + 1, (long)(debut - index_ligne) + 1);
+    formater(texte, 64, L"Ligne %ld, Col %ld", (long)ligne + 1, (long)(debut - index_ligne) + 1);
     SendMessageW(g_barre_etat, SB_SETTEXTW, 1, (LPARAM)texte);
 }
 
@@ -812,7 +821,7 @@ static BOOL obtenir_chemin_frere(const wchar_t *nom_exe, wchar_t *dehors, DWORD 
     wchar_t *dernier_slash = wcsrchr(chemin_soi, L'\\');
     if (!dernier_slash) return FALSE;
     *(dernier_slash + 1) = L'\0';
-    _snwprintf(dehors, taille, L"%s%s", chemin_soi, nom_exe);
+    formater(dehors, taille, L"%s%s", chemin_soi, nom_exe);
     return TRUE;
 }
 
@@ -866,9 +875,9 @@ static void lancer_processus(const wchar_t *nom_exe, const wchar_t *argument_sup
 
     wchar_t ligne_commande[4096];
     if (argument_supplementaire) {
-        _snwprintf(ligne_commande, 4096, L"\"%s\" \"%s\" %s", chemin_exe, g_chemin_fichier, argument_supplementaire);
+        formater(ligne_commande, 4096, L"\"%s\" \"%s\" %s", chemin_exe, g_chemin_fichier, argument_supplementaire);
     } else {
-        _snwprintf(ligne_commande, 4096, L"\"%s\" \"%s\"", chemin_exe, g_chemin_fichier);
+        formater(ligne_commande, 4096, L"\"%s\" \"%s\"", chemin_exe, g_chemin_fichier);
     }
 
     BOOL ok = CreateProcessW(NULL, ligne_commande, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
@@ -965,7 +974,7 @@ static void reconstruire_menu_recents(void) {
         const wchar_t *nom_fichier = wcsrchr(g_fichiers_recents[i], L'\\');
         nom_fichier = nom_fichier ? nom_fichier + 1 : g_fichiers_recents[i];
         wchar_t etiquette[MAX_PATH + 8];
-        _snwprintf(etiquette, MAX_PATH + 8, L"&%d %s", i + 1, nom_fichier);
+        formater(etiquette, MAX_PATH + 8, L"&%d %s", i + 1, nom_fichier);
         AppendMenuW(g_menu_recents, MF_STRING, ID_MENU_RECENT_BASE + i, etiquette);
     }
     AppendMenuW(g_menu_recents, MF_SEPARATOR, 0, NULL);
@@ -1007,6 +1016,8 @@ static void obtenir_dossier_w(const wchar_t *chemin, wchar_t *dehors, size_t tai
     if (sep) *sep = L'\0';
 }
 
+#define TAILLE_FICHIER_MAX (16u * 1024 * 1024)
+
 static BOOL charger_fichier(const wchar_t *chemin) {
     /* deja ouvert dans un onglet ? on y bascule plutot que d'ouvrir un doublon */
     for (int i = 0; i < g_nb_documents; i++) {
@@ -1021,8 +1032,9 @@ static BOOL charger_fichier(const wchar_t *chemin) {
     HANDLE f = CreateFileW(chemin, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) return FALSE;
     DWORD taille = GetFileSize(f, NULL);
-    char *utf8 = malloc(taille + 1);
-    DWORD lu;
+    if (taille > TAILLE_FICHIER_MAX) { CloseHandle(f); return FALSE; }
+    char *utf8 = malloc((size_t)taille + 1);
+    DWORD lu = 0;
     ReadFile(f, utf8, taille, &lu, NULL);
     utf8[lu] = '\0';
     CloseHandle(f);
@@ -1102,7 +1114,7 @@ static BOOL enregistrer_fichier(void) {
     if (!ok) {
         journaliser(L"Echec d'enregistrement (GetLastError=%lu) : %s", (unsigned long)GetLastError(), g_chemin_fichier);
         wchar_t message[MAX_PATH + 64];
-        _snwprintf(message, MAX_PATH + 64, L"Impossible d'enregistrer le fichier :\n%s", g_chemin_fichier);
+        formater(message, MAX_PATH + 64, L"Impossible d'enregistrer le fichier :\n%s", g_chemin_fichier);
         MessageBoxW(g_fenetre, message, L"Erreur", MB_ICONERROR);
     }
 
@@ -1293,7 +1305,7 @@ static void mettre_a_jour_titre(HWND hwnd) {
     if (g_chemin_fichier[0] == L'\0') {
         wcscpy(titre, L"Easy Language " VERSION_EDITEUR_L L" - Editeur [Nouveau fichier]");
     } else {
-        _snwprintf(titre, MAX_PATH + 64, L"Easy Language " VERSION_EDITEUR_L L" - Editeur [%s]", g_chemin_fichier);
+        formater(titre, MAX_PATH + 64, L"Easy Language " VERSION_EDITEUR_L L" - Editeur [%s]", g_chemin_fichier);
     }
     SetWindowTextW(hwnd, titre);
 }
@@ -1402,7 +1414,7 @@ static void envoyer_ligne_entree(void) {
     wcscat(texte, L"\r\n");
 
     wchar_t echo[600];
-    _snwprintf(echo, 600, L"> %s\r\n", texte);
+    formater(echo, 600, L"> %s\r\n", texte);
     ajouter_texte_sortie(echo);
 
     ecrire_utf8(g_pipe_entree_ecriture, texte);
@@ -1493,7 +1505,7 @@ LRESULT CALLBACK FenetrePrincipaleProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         case WM_APP_MAJ_DISPONIBLE: {
             wchar_t *tag = (wchar_t *)lp;
             wchar_t message[300];
-            _snwprintf(message, 300, L"Une nouvelle version est disponible : %s\n\nOuvrir la page de telechargement ?", tag);
+            formater(message, 300, L"Une nouvelle version est disponible : %s\n\nOuvrir la page de telechargement ?", tag);
             if (MessageBoxW(hwnd, message, L"Mise a jour disponible", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
                 ShellExecuteW(NULL, L"open", L"https://github.com/abiyeenzo/easy-language/releases/latest", NULL, NULL, SW_SHOWNORMAL);
             }
@@ -1532,6 +1544,22 @@ LRESULT CALLBACK FenetrePrincipaleProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+/* Double-clic sur un .elg : Windows passe le chemin en argument. */
+static void ouvrir_fichiers_demandes(void) {
+    int nombre = 0;
+    wchar_t **arguments = CommandLineToArgvW(GetCommandLineW(), &nombre);
+    if (!arguments) return;
+    for (int i = 1; i < nombre; i++) {
+        wchar_t chemin[MAX_PATH];
+        DWORD n = GetFullPathNameW(arguments[i], MAX_PATH, chemin, NULL);
+        if (n == 0 || n >= MAX_PATH || !charger_fichier(chemin)) {
+            journaliser(L"Echec d'ouverture au demarrage : %s", arguments[i]);
+            MessageBoxW(g_fenetre, L"Impossible d'ouvrir ce fichier.", L"Erreur", MB_ICONERROR);
+        }
+    }
+    LocalFree(arguments);
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE instance_precedente, PWSTR ligne_commande, int mode_affichage) {
     (void)instance_precedente; (void)ligne_commande;
 
@@ -1539,7 +1567,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE instance_precedente, PWSTR lig
     SetUnhandledExceptionFilter(filtre_exception_non_geree);
     journaliser(L"Demarrage Easy Language " VERSION_EDITEUR_L L".");
 
-    LoadLibraryW(L"Msftedit.dll");
+    LoadLibraryExW(L"Msftedit.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
 
     INITCOMMONCONTROLSEX icc;
     icc.dwSize = sizeof(icc);
@@ -1579,6 +1607,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE instance_precedente, PWSTR lig
 
     ShowWindow(g_fenetre, mode_affichage);
     UpdateWindow(g_fenetre);
+    ouvrir_fichiers_demandes();
 
     HACCEL table_accel = CreateAcceleratorTableW((ACCEL[]){
         { FVIRTKEY, VK_F5, ID_MENU_LANCER },

@@ -5,7 +5,9 @@
 #include <string.h>
 
 #include "environnement.h"
+#include "erreur.h"
 #include "interpreteur.h"
+#include "symbole.h"
 #include "valeur.h"
 
 #define MAX_POINTS_ARRET 256
@@ -16,6 +18,7 @@ static int mode_pas = 1;
 
 static char **lignes_source;
 static int nb_lignes_source;
+static Source *source_script;
 
 static int est_point_arret(int ligne) {
     for (int i = 0; i < nb_points_arret; i++) {
@@ -40,9 +43,9 @@ static void retirer_point_arret(int ligne) {
 }
 
 static void afficher_variable(const char *nom, Environnement *env) {
-    Valeur v;
-    if (environnement_obtenir(env, nom, &v)) {
-        char *s = valeur_formater(v);
+    Valeur *v = environnement_chercher(env, symbole_interner(nom, strlen(nom)));
+    if (v) {
+        char *s = valeur_formater(*v);
         printf("%s = %s\n", nom, s);
         free(s);
     } else {
@@ -51,16 +54,10 @@ static void afficher_variable(const char *nom, Environnement *env) {
 }
 
 static void afficher_variables(Environnement *env) {
-    char *vus[256];
-    int nb_vus = 0;
     for (Environnement *e = env; e != NULL; e = e->parent) {
         for (int i = 0; i < e->compte; i++) {
-            int deja_vu = 0;
-            for (int k = 0; k < nb_vus; k++) {
-                if (strcmp(vus[k], e->noms[i]) == 0) { deja_vu = 1; break; }
-            }
-            if (deja_vu) continue;
-            if (nb_vus < 256) vus[nb_vus++] = e->noms[i];
+            /* masquee par une portee plus proche */
+            if (environnement_chercher(env, e->noms[i]) != &e->valeurs[i]) continue;
             char *s = valeur_formater(e->valeurs[i]);
             printf("%s = %s\n", e->noms[i], s);
             free(s);
@@ -117,6 +114,8 @@ static void boucle_commandes(Environnement *env) {
 }
 
 static void hook_debogueur(Noeud *n, Environnement *env) {
+    /* les numeros de ligne sont ceux du script, pas ceux des modules importes */
+    if (g_source != source_script) return;
     int ligne = n->ligne;
     if (!mode_pas && !est_point_arret(ligne)) return;
 
@@ -128,6 +127,7 @@ static void hook_debogueur(Noeud *n, Environnement *env) {
 void debogueur_installer(char **lignes, int nb_lignes, int *points, int nb_points) {
     lignes_source = lignes;
     nb_lignes_source = nb_lignes;
+    source_script = g_source;
     for (int i = 0; i < nb_points && i < MAX_POINTS_ARRET; i++) points_arret[nb_points_arret++] = points[i];
     mode_pas = (nb_points == 0);
     interpreteur_definir_hook(hook_debogueur);

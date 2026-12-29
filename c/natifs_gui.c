@@ -5,6 +5,8 @@
 #include <string.h>
 
 #include "interpreteur.h"
+#include "memoire.h"
+#include "util.h"
 
 #ifdef _WIN32
 /* Ce fichier n'utilise que les API explicitement suffixees "W" (large,
@@ -20,20 +22,6 @@
 #define _UNICODE
 #endif
 #include <windows.h>
-
-static wchar_t *vers_large(const char *texte) {
-    int longueur = MultiByteToWideChar(CP_UTF8, 0, texte, -1, NULL, 0);
-    wchar_t *large = malloc(sizeof(wchar_t) * longueur);
-    MultiByteToWideChar(CP_UTF8, 0, texte, -1, large, longueur);
-    return large;
-}
-
-static char *vers_utf8(const wchar_t *large) {
-    int taille = WideCharToMultiByte(CP_UTF8, 0, large, -1, NULL, 0, NULL, NULL);
-    char *utf8 = malloc(taille);
-    WideCharToMultiByte(CP_UTF8, 0, large, -1, utf8, taille, NULL, NULL);
-    return utf8;
-}
 
 /* ------------------------------------------------------------------ */
 /* fenetres et composants graphiques reels (fenetre_*)                */
@@ -174,8 +162,8 @@ Valeur natifs_gui_appeler(const char *nom, Valeur *args, int nb_args, int ligne)
         exiger_texte(args[0], ligne, "boite_message");
         exiger_texte(args[1], ligne, "boite_message");
 #ifdef _WIN32
-        wchar_t *titre = vers_large(args[0].comme.texte);
-        wchar_t *texte = vers_large(args[1].comme.texte);
+        wchar_t *titre = utf8_vers_large(args[0].comme.texte);
+        wchar_t *texte = utf8_vers_large(args[1].comme.texte);
         MessageBoxW(NULL, texte, titre, MB_OK | MB_ICONINFORMATION);
         free(titre);
         free(texte);
@@ -194,8 +182,8 @@ Valeur natifs_gui_appeler(const char *nom, Valeur *args, int nb_args, int ligne)
         exiger_texte(args[0], ligne, "boite_question");
         exiger_texte(args[1], ligne, "boite_question");
 #ifdef _WIN32
-        wchar_t *titre = vers_large(args[0].comme.texte);
-        wchar_t *texte = vers_large(args[1].comme.texte);
+        wchar_t *titre = utf8_vers_large(args[0].comme.texte);
+        wchar_t *texte = utf8_vers_large(args[1].comme.texte);
         int reponse = MessageBoxW(NULL, texte, titre, MB_YESNO | MB_ICONQUESTION);
         free(titre);
         free(texte);
@@ -218,7 +206,7 @@ Valeur natifs_gui_appeler(const char *nom, Valeur *args, int nb_args, int ligne)
 #ifdef _WIN32
         assurer_classe_fenetre_gui();
         if (g_nb_fenetres_gui >= MAX_FENETRES_GUI) interpreteur_erreur(ligne, "trop de fenetres ouvertes");
-        wchar_t *titre = vers_large(args[0].comme.texte);
+        wchar_t *titre = utf8_vers_large(args[0].comme.texte);
         HWND hwnd = CreateWindowExW(0, L"EasyLanguageGuiFenetre", titre, WS_OVERLAPPEDWINDOW,
             CW_USEDEFAULT, CW_USEDEFAULT, (int)valeur_comme_reel(args[1]), (int)valeur_comme_reel(args[2]),
             NULL, NULL, GetModuleHandleW(NULL), NULL);
@@ -240,7 +228,7 @@ Valeur natifs_gui_appeler(const char *nom, Valeur *args, int nb_args, int ligne)
         exiger_texte(args[1], ligne, "fenetre_bouton");
 #ifdef _WIN32
         HWND parent = obtenir_hwnd_fenetre(args[0], ligne);
-        wchar_t *texte = vers_large(args[1].comme.texte);
+        wchar_t *texte = utf8_vers_large(args[1].comme.texte);
         int idx = creer_widget(parent, L"BUTTON", texte, BS_PUSHBUTTON,
             (int)valeur_comme_reel(args[2]), (int)valeur_comme_reel(args[3]),
             (int)valeur_comme_reel(args[4]), (int)valeur_comme_reel(args[5]), ligne);
@@ -256,7 +244,7 @@ Valeur natifs_gui_appeler(const char *nom, Valeur *args, int nb_args, int ligne)
         exiger_texte(args[1], ligne, "fenetre_etiquette");
 #ifdef _WIN32
         HWND parent = obtenir_hwnd_fenetre(args[0], ligne);
-        wchar_t *texte = vers_large(args[1].comme.texte);
+        wchar_t *texte = utf8_vers_large(args[1].comme.texte);
         int idx = creer_widget(parent, L"STATIC", texte, 0,
             (int)valeur_comme_reel(args[2]), (int)valeur_comme_reel(args[3]),
             (int)valeur_comme_reel(args[4]), (int)valeur_comme_reel(args[5]), ligne);
@@ -287,7 +275,7 @@ Valeur natifs_gui_appeler(const char *nom, Valeur *args, int nb_args, int ligne)
         int longueur = GetWindowTextLengthW(hwnd);
         wchar_t *large = malloc(sizeof(wchar_t) * (longueur + 1));
         GetWindowTextW(hwnd, large, longueur + 1);
-        char *utf8 = vers_utf8(large);
+        char *utf8 = large_vers_utf8(large);
         Valeur v = valeur_texte(utf8);
         free(large);
         free(utf8);
@@ -302,7 +290,7 @@ Valeur natifs_gui_appeler(const char *nom, Valeur *args, int nb_args, int ligne)
         exiger_texte(args[1], ligne, "fenetre_definir_champ");
 #ifdef _WIN32
         HWND hwnd = obtenir_hwnd_widget(args[0], ligne);
-        wchar_t *texte = vers_large(args[1].comme.texte);
+        wchar_t *texte = utf8_vers_large(args[1].comme.texte);
         SetWindowTextW(hwnd, texte);
         free(texte);
         return valeur_rien();
@@ -318,6 +306,7 @@ Valeur natifs_gui_appeler(const char *nom, Valeur *args, int nb_args, int ligne)
         if (!valeur_est_nombre(args[0])) interpreteur_erreur(ligne, "identifiant de composant invalide");
         int idx = (int)valeur_comme_reel(args[0]);
         if (idx < 0 || idx >= g_nb_widgets_gui) interpreteur_erreur(ligne, "identifiant de composant invalide");
+        memoire_racine_permanente(args[1]);
         g_widgets_gui[idx].callback = args[1];
         g_widgets_gui[idx].a_callback = TRUE;
         return valeur_rien();

@@ -1,19 +1,23 @@
+#include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "analyseur.h"
 #include "bibliotheque_index.h"
-#include "environnement.h"
+#include "erreur.h"
 #include "interpreteur.h"
 #include "lexer.h"
+#include "memoire.h"
 #include "util.h"
 
-#define VERSION "1.0.9"
+#define VERSION "1.1.0"
 
 static void afficher_aide(const char *programme) {
     printf("Easy Language %s : interpreteur en ligne de commande.\n\n", VERSION);
     printf("Usage :\n");
-    printf("  %s <fichier.elg>        execute un script Easy Language\n", programme);
+    printf("  %s <fichier.elg> [...]  execute un script (la suite va dans arguments())\n", programme);
+    printf("  %s --console            console interactive\n", programme);
     printf("  %s --version, -v        affiche la version\n", programme);
     printf("  %s --aide, -h, --help   affiche cette aide\n", programme);
     printf("  %s --aide modules       liste les modules de la bibliotheque standard\n", programme);
@@ -31,7 +35,64 @@ static void afficher_modules(void) {
     printf("standard), utilisez un chemin entre guillemets : importe \"chemin.elg\"\n");
 }
 
+/* Vrai si la saisie attend une suite : bloc ouvert par ':' ou parenthese. */
+static int saisie_incomplete(const char *s) {
+    int ouverts = 0;
+    char dernier = '\0';
+    for (; *s; s++) {
+        if (*s == '"') {
+            for (s++; *s && *s != '"' && *s != '\n'; s++) if (*s == '\\' && s[1]) s++;
+            if (!*s) return 0;
+        } else if (*s == '#') {
+            while (s[1] && s[1] != '\n') s++;
+            continue;
+        } else if (strchr("([{", *s)) {
+            ouverts++;
+        } else if (strchr(")]}", *s)) {
+            ouverts--;
+        }
+        if (!isspace((unsigned char)*s)) dernier = *s;
+    }
+    return ouverts > 0 || dernier == ':';
+}
+
+static void console(void) {
+    Environnement *globales = interpreteur_initialiser();
+    interpreteur_definir_dossier(".");
+    printf("Easy Language %s. Tapez 'quitter' pour sortir.\n", VERSION);
+    for (;;) {
+        printf(">>> ");
+        fflush(stdout);
+        char *saisie = lire_ligne_entree();
+        if (!saisie) { printf("\n"); return; }
+        if (strcmp(saisie, "quitter") == 0) return;
+        /* un bloc se termine par une ligne vide */
+        int bloc = 0;
+        while (bloc || saisie_incomplete(saisie)) {
+            size_t n = strlen(saisie);
+            if (n > 0 && saisie[strspn(saisie, " ")] != '\0' && strrchr(saisie, ':') && !bloc) {
+                const char *p = saisie + n;
+                while (p > saisie && isspace((unsigned char)p[-1])) p--;
+                bloc = p[-1] == ':';
+            }
+            printf("... ");
+            fflush(stdout);
+            char *suite = lire_ligne_entree();
+            if (!suite) break;
+            int vide = suite[strspn(suite, " ")] == '\0';
+            size_t m = strlen(suite);
+            saisie = memoire_reallouer(saisie, n + m + 2);
+            saisie[n] = '\n';
+            memcpy(saisie + n + 1, suite, m + 1);
+            free(suite);
+            if (vide) break;
+        }
+        interpreteur_executer_interactif(saisie, globales);
+    }
+}
+
 int main(int argc, char **argv) {
+    util_preparer_console(&argc, &argv);
     if (argc == 1) {
         afficher_aide(argv[0]);
         return 0;
@@ -49,16 +110,22 @@ int main(int argc, char **argv) {
         afficher_modules();
         return 0;
     }
-    if (argc != 2) {
+    if (argc == 2 && strcmp(argv[1], "--console") == 0) {
+        console();
+        return 0;
+    }
+    if (strncmp(argv[1], "--", 2) == 0) {
+        fprintf(stderr, "Option inconnue: %s\n", argv[1]);
         fprintf(stderr, "Usage: %s <fichier.elg>\n", argv[0]);
         fprintf(stderr, "       %s --aide\n", argv[0]);
         return 1;
     }
 
     char *source = lire_fichier(argv[1]);
-    ListeJetons jetons = lexer_tokeniser(source);
-    Noeud *programme = analyseur_analyser(jetons);
-    Environnement *globales = environnement_creer(NULL);
+    Environnement *globales = interpreteur_initialiser();
+    interpreteur_definir_arguments(argc - 2, argv + 2);
+    g_source = source_creer(argv[1], source, 0);
+    Noeud *programme = analyseur_analyser(lexer_tokeniser(source));
 
     char dossier[4096];
     obtenir_dossier(dossier, sizeof(dossier), argv[1]);
