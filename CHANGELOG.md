@@ -2,6 +2,20 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [1.1.1] - 2026-12-29
+
+### Securite
+- Editeur : chaque reponse envoyee depuis la zone "Entree" ecrivait deux octets
+  de trop en memoire. Meme genre d'erreur corrige dans la liste des fichiers
+  recents.
+- Fermer l'editeur arrete le programme en cours, qui continuait a tourner sans
+  fenetre.
+- Executables compiles avec les protections de pile.
+
+### Ajoute
+- Editeur : Executer > Arreter (Maj+F5), et une confirmation avant de quitter
+  avec des modifications non enregistrees.
+
 ## [1.1.0] - 2026-12-29
 
 ### Ajoute

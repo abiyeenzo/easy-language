@@ -11,7 +11,7 @@
 #include "memoire.h"
 #include "util.h"
 
-#define VERSION "1.1.0"
+#define VERSION "1.1.1"
 
 static void afficher_aide(const char *programme) {
     printf("Easy Language %s : interpreteur en ligne de commande.\n\n", VERSION);
