@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -O2 -Wall -Wextra -std=gnu11
+CFLAGS = -O2 -Wall -Wextra -std=gnu11 -fstack-protector-strong -D_FORTIFY_SOURCE=2
 LDFLAGS = -lm
 
 SRC_COMMUNS = lexer.c analyseur.c valeur.c memoire.c environnement.c symbole.c utf8.c \
@@ -15,7 +15,7 @@ WINDRES = x86_64-w64-mingw32-windres
 # bibliotheques systeme uniquement sous Windows ; rien de supplementaire
 # n'est requis sous Linux (sockets POSIX et repli console dans la libc).
 # --stack : meme taille de pile que celle demandee sous Linux (erreur.c).
-WINLIBS = -lws2_32 -luser32 -lshell32 -Wl,--stack,67108864
+WINLIBS = -static -lws2_32 -luser32 -lshell32 -Wl,--stack,67108864
 
 .PHONY: all clean windows linux navigateur tests
 
@@ -52,7 +52,7 @@ easy_debogueur.exe: debogueur_main.c debogueur.c $(SRC_COMMUNS) ressources_debog
 	$(WINCC) $(CFLAGS) -o $@ debogueur_main.c debogueur.c $(SRC_COMMUNS) ressources_debogueur.o $(LDFLAGS) $(WINLIBS)
 
 easy_editeur.exe: editeur.c ressources_editeur.o
-	$(WINCC) $(CFLAGS) -municode -mwindows -o $@ editeur.c ressources_editeur.o -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -lwinhttp -lshell32 -ladvapi32
+	$(WINCC) $(CFLAGS) -municode -mwindows -o $@ editeur.c ressources_editeur.o -static -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -lwinhttp -lshell32 -ladvapi32
 
 # Version navigateur (site/essayer), avec Emscripten : le resultat est
 # versionne, a regenerer quand l'interpreteur ou la bibliotheque change.
@@ -64,7 +64,7 @@ navigateur: main.c $(SRC_COMMUNS)
 		--embed-file ../bibliotheque@/bibliotheque
 
 tests: easylang easy_debogueur
-	$(CC) $(CFLAGS) -o tests/executer_tests tests/test_interpreteur.c tests/test_debogueur.c tests/test_natifs.c tests/test_texte_temps.c tests/test_import_systeme.c tests/test_langage.c tests/aide.c
+	$(CC) $(CFLAGS) -Wno-unused-result -o tests/executer_tests tests/test_interpreteur.c tests/test_debogueur.c tests/test_natifs.c tests/test_texte_temps.c tests/test_import_systeme.c tests/test_langage.c tests/aide.c
 	cd tests && ./executer_tests
 	tests/verifier_guide.sh
 

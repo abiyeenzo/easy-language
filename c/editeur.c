@@ -31,7 +31,7 @@
 
 #include "ressources.h"
 
-#define VERSION_EDITEUR "1.1.0"
+#define VERSION_EDITEUR "1.1.1"
 #define VERSION_EDITEUR_WIDE_(s) L##s
 #define VERSION_EDITEUR_WIDE(s) VERSION_EDITEUR_WIDE_(s)
 #define VERSION_EDITEUR_L VERSION_EDITEUR_WIDE(VERSION_EDITEUR)
@@ -47,6 +47,7 @@
 #define ID_MENU_QUITTER 205
 #define ID_MENU_LANCER 206
 #define ID_MENU_DEBOGUER 207
+#define ID_MENU_ARRETER 1900
 #define ID_MENU_APROPOS 208
 #define ID_MENU_RECHERCHER 209
 #define ID_MENU_VERIFIER_MAJ 210
@@ -834,6 +835,8 @@ static void ecrire_utf8(HANDLE pipe, const wchar_t *texte) {
     free(utf8);
 }
 
+static HANDLE g_travail = NULL;
+
 static void lancer_processus(const wchar_t *nom_exe, const wchar_t *argument_supplementaire, BOOL mode_debogueur) {
     journaliser(L"Lancement demande : %s (fichier %s)", nom_exe, g_chemin_fichier);
     if (g_processus_actif) {
@@ -880,7 +883,7 @@ static void lancer_processus(const wchar_t *nom_exe, const wchar_t *argument_sup
         formater(ligne_commande, 4096, L"\"%s\" \"%s\"", chemin_exe, g_chemin_fichier);
     }
 
-    BOOL ok = CreateProcessW(NULL, ligne_commande, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    BOOL ok = CreateProcessW(NULL, ligne_commande, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, NULL, &si, &pi);
     CloseHandle(sortie_ecriture);
     CloseHandle(entree_lecture);
 
@@ -893,7 +896,19 @@ static void lancer_processus(const wchar_t *nom_exe, const wchar_t *argument_sup
         return;
     }
 
-    definir_statut(L"Execution en cours...");
+    /* Le programme n'a pas de fenetre : sans cela, il continuerait a tourner,
+       invisible, apres la fermeture de l'editeur. */
+    if (!g_travail) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limites;
+        memset(&limites, 0, sizeof(limites));
+        limites.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        g_travail = CreateJobObjectW(NULL, NULL);
+        SetInformationJobObject(g_travail, JobObjectExtendedLimitInformation, &limites, sizeof(limites));
+    }
+    AssignProcessToJobObject(g_travail, pi.hProcess);
+    ResumeThread(pi.hThread);
+
+    definir_statut(L"Execution en cours... (Maj+F5 pour arreter)");
 
     /* Le pipe d'entree reste ouvert dans les deux modes: l'utilisateur
        tape une ligne dans g_entree_commande et l'envoie avec Entree des
@@ -926,8 +941,9 @@ static void charger_fichiers_recents(void) {
     HKEY cle;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, CLE_REGISTRE_RECENTS, 0, KEY_READ, &cle) != ERROR_SUCCESS) return;
 
-    wchar_t tampon[MAX_FICHIERS_RECENTS * MAX_PATH];
-    DWORD taille = sizeof(tampon);
+    /* le registre ne garantit pas les deux zeros finaux */
+    wchar_t tampon[MAX_FICHIERS_RECENTS * MAX_PATH + 2] = {0};
+    DWORD taille = sizeof(tampon) - 2 * sizeof(wchar_t);
     DWORD type;
     if (RegQueryValueExW(cle, VALEUR_REGISTRE_RECENTS, NULL, &type, (LPBYTE)tampon, &taille) == ERROR_SUCCESS && type == REG_MULTI_SZ) {
         wchar_t *p = tampon;
@@ -946,7 +962,7 @@ static void sauvegarder_fichiers_recents(void) {
     if (RegCreateKeyExW(HKEY_CURRENT_USER, CLE_REGISTRE_RECENTS, 0, NULL, 0, KEY_WRITE, NULL, &cle, NULL) != ERROR_SUCCESS) return;
 
     /* format REG_MULTI_SZ : chaines terminees par '\0', l'ensemble termine par un '\0' supplementaire */
-    wchar_t tampon[MAX_FICHIERS_RECENTS * MAX_PATH];
+    wchar_t tampon[MAX_FICHIERS_RECENTS * MAX_PATH + 1];
     size_t position = 0;
     for (int i = 0; i < g_nb_fichiers_recents; i++) {
         size_t longueur = wcslen(g_fichiers_recents[i]) + 1;
@@ -1189,6 +1205,7 @@ static void creer_menu(HWND hwnd) {
     HMENU menu_executer = CreatePopupMenu();
     AppendMenuW(menu_executer, MF_STRING, ID_MENU_LANCER, L"Lancer\tF5");
     AppendMenuW(menu_executer, MF_STRING, ID_MENU_DEBOGUER, L"Deboguer\tF6");
+    AppendMenuW(menu_executer, MF_STRING, ID_MENU_ARRETER, L"Arreter\tMaj+F5");
     AppendMenuW(barre, MF_POPUP, (UINT_PTR)menu_executer, L"Executer");
 
     HMENU menu_aide = CreatePopupMenu();
@@ -1372,6 +1389,9 @@ static void gerer_commande(HWND hwnd, WPARAM wp, LPARAM lp) {
         case ID_MENU_QUITTER:
             PostMessageW(hwnd, WM_CLOSE, 0, 0);
             break;
+        case ID_MENU_ARRETER:
+            if (g_processus_actif) TerminateJobObject(g_travail, 1);
+            break;
         case ID_MENU_LANCER:
             if (g_chemin_fichier[0] == L'\0' && !enregistrer_sous()) break;
             enregistrer_fichier();
@@ -1409,7 +1429,7 @@ static void gerer_commande(HWND hwnd, WPARAM wp, LPARAM lp) {
 static void envoyer_ligne_entree(void) {
     if (!g_pipe_entree_ecriture) return;
     int longueur = GetWindowTextLengthW(g_entree_commande);
-    wchar_t *texte = malloc(sizeof(wchar_t) * (longueur + 2));
+    wchar_t *texte = malloc(sizeof(wchar_t) * (longueur + 3)); /* \r, \n et fin */
     GetWindowTextW(g_entree_commande, texte, longueur + 1);
     wcscat(texte, L"\r\n");
 
@@ -1525,6 +1545,16 @@ LRESULT CALLBACK FenetrePrincipaleProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             peupler_arborescence(g_arbo_dossier_en_attente);
             return 0;
 
+        case WM_CLOSE:
+            for (int i = 0; i < g_nb_documents; i++) {
+                if (!g_documents[i].modifie) continue;
+                if (MessageBoxW(hwnd, L"Des modifications ne sont pas enregistrees. Quitter quand meme ?",
+                                L"Easy Language", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return 0;
+                break;
+            }
+            DestroyWindow(hwnd);
+            return 0;
+
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
@@ -1612,12 +1642,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE instance_precedente, PWSTR lig
     HACCEL table_accel = CreateAcceleratorTableW((ACCEL[]){
         { FVIRTKEY, VK_F5, ID_MENU_LANCER },
         { FVIRTKEY, VK_F6, ID_MENU_DEBOGUER },
+        { FVIRTKEY | FSHIFT, VK_F5, ID_MENU_ARRETER },
         { FVIRTKEY | FCONTROL, 'N', ID_MENU_NOUVEAU },
         { FVIRTKEY | FCONTROL, 'O', ID_MENU_OUVRIR },
         { FVIRTKEY | FCONTROL, 'S', ID_MENU_ENREGISTRER },
         { FVIRTKEY | FCONTROL, 'F', ID_MENU_RECHERCHER },
         { FVIRTKEY | FCONTROL, 'W', ID_MENU_FERMER_ONGLET },
-    }, 7);
+    }, 8);
 
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0)) {

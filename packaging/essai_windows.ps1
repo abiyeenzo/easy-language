@@ -71,7 +71,37 @@ if ($Capture) {
     [Drawing.Graphics]::FromImage($image).CopyFromScreen($ecran.Location, [Drawing.Point]::Empty, $ecran.Size)
     $image.Save($Capture)
 }
-if ($editeur) { Stop-Process $editeur -ErrorAction SilentlyContinue }
+if ($editeur) { Stop-Process $editeur -ErrorAction SilentlyContinue; Start-Sleep 1 }
+
+function OuvrirEtLancer($code) {
+    [IO.File]::WriteAllText($ouvert, $code)
+    Invoke-Item $ouvert
+    Start-Sleep 3
+    $e = Get-Process easy_editeur | Select-Object -First 1
+    [void]$clavier.AppActivate($e.Id)
+    Start-Sleep 1
+    $clavier.SendKeys('{F5}')
+    Start-Sleep 2
+    $e
+}
+
+# Une reponse a 'demande', puis une boucle sans fin : arret, puis fermeture.
+$temoin = (Join-Path $travail 'reponse.txt').Replace('\', '/')
+$editeur = OuvrirEtLancer "importe os`ndemande(n, `"nom ? `")`nos.ecrire_fichier(`"$temoin`" n)`ntantque vrai alors:`n    os.dormir(1)`n"
+$clavier.SendKeys('Awa{ENTER}')
+Start-Sleep 2
+Verifier 'reponse envoyee depuis l''editeur' (Get-Content $temoin -ErrorAction SilentlyContinue) '^Awa$'
+Verifier 'programme en cours' @(Get-Process easylang -ErrorAction SilentlyContinue).Count '^1$'
+$clavier.SendKeys('+{F5}')
+Start-Sleep 2
+Verifier 'Maj+F5 arrete le programme' @(Get-Process easylang -ErrorAction SilentlyContinue).Count '^0$'
+$clavier.SendKeys('{F5}')
+Start-Sleep 2
+Verifier 'relance' @(Get-Process easylang -ErrorAction SilentlyContinue).Count '^1$'
+[void]$editeur.CloseMainWindow()
+Start-Sleep 2
+Verifier 'editeur ferme' $editeur.HasExited 'True'
+Verifier 'programme arrete avec l''editeur' @(Get-Process easylang -ErrorAction SilentlyContinue).Count '^0$'
 
 Remove-Item -Recurse -Force $travail -ErrorAction SilentlyContinue
 if ($echecs) { Write-Host "$echecs echec(s)"; exit 1 }
