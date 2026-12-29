@@ -32,6 +32,27 @@ Valeur valeur_texte_n(const char *s, size_t octets) {
     return texte_vers_valeur(t);
 }
 
+static Texte *g_position_texte = NULL;
+static size_t g_position_indice, g_position_octet;
+
+void texte_oublier_position(void) { g_position_texte = NULL; }
+
+size_t texte_decalage(Texte *t, size_t indice) {
+    if (t->caracteres == t->octets) return indice < t->octets ? indice : t->octets;
+    size_t i = 0, octet = 0;
+    if (t == g_position_texte && indice >= g_position_indice) {
+        i = g_position_indice;
+        octet = g_position_octet;
+    }
+    octet += utf8_decalage(t->donnees + octet, t->octets - octet, indice - i);
+    if (indice <= t->caracteres) {
+        g_position_texte = t;
+        g_position_indice = indice;
+        g_position_octet = octet;
+    }
+    return octet;
+}
+
 Valeur valeur_texte(const char *s) { return valeur_texte_n(s, strlen(s)); }
 
 Valeur valeur_texte_permanent(const char *s, size_t octets) {
@@ -46,11 +67,14 @@ Valeur valeur_texte_permanent(const char *s, size_t octets) {
     return texte_vers_valeur(t);
 }
 
-Valeur valeur_texte_concat(const char *a, size_t la, const char *b, size_t lb) {
+Valeur valeur_texte_concat(const char *a, size_t la, size_t ca, const char *b, size_t lb, size_t cb) {
+    if (la > TEXTE_MAX || lb > TEXTE_MAX - la) erreur_lever(0, "texte trop long");
     Texte *t = texte_allouer(la + lb);
     memcpy(t->donnees, a, la);
     memcpy(t->donnees + la, b, lb);
-    t->caracteres = utf8_compter(t->donnees, la + lb);
+    /* un caractere peut etre coupe en deux entre a et b */
+    int coupe = lb > 0 && ((unsigned char)b[0] & 0xC0) == 0x80;
+    t->caracteres = coupe ? utf8_compter(t->donnees, la + lb) : ca + cb;
     return texte_vers_valeur(t);
 }
 

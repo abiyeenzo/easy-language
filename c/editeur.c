@@ -238,6 +238,15 @@ static LONG WINAPI filtre_exception_non_geree(EXCEPTION_POINTERS *info) {
 /* ------------------------------------------------------------------ */
 /* coloration syntaxique                                              */
 
+static void *allouer(size_t taille) {
+    void *p = malloc(taille);
+    if (!p) {
+        MessageBoxW(NULL, L"Memoire insuffisante, l'editeur doit se fermer.", L"Easy Language", MB_ICONERROR);
+        ExitProcess(1);
+    }
+    return p;
+}
+
 static const wchar_t *MOTS_CLES[] = {
     L"soit", L"affiche", L"demande", L"si", L"alors", L"sinon",
     L"tantque", L"pour", L"de", L"jusqua", L"pas", L"chaque", L"dans",
@@ -263,7 +272,7 @@ static void colorer_syntaxe(HWND edit) {
     g_en_coloration = TRUE;
 
     int longueur_brut = GetWindowTextLengthW(edit);
-    wchar_t *brut = malloc(sizeof(wchar_t) * (longueur_brut + 1));
+    wchar_t *brut = allouer(sizeof(wchar_t) * (longueur_brut + 1));
     GetWindowTextW(edit, brut, longueur_brut + 1);
 
     /* EM_SETSEL / EM_SETCHARFORMAT comptent chaque saut de paragraphe comme
@@ -271,7 +280,7 @@ static void colorer_syntaxe(HWND edit) {
        "\r\n". Sans ce compactage, toute position calculee a partir du
        tampon derive d'une ligne des la deuxieme, et seuls les mots-cles en
        tout debut de fichier semblent correctement colores. */
-    wchar_t *texte = malloc(sizeof(wchar_t) * (longueur_brut + 1));
+    wchar_t *texte = allouer(sizeof(wchar_t) * (longueur_brut + 1));
     int longueur = 0;
     for (int j = 0; j < longueur_brut; j++) {
         if (brut[j] != L'\n') texte[longueur++] = brut[j];
@@ -428,7 +437,7 @@ static void mettre_a_jour_etiquette_onglet(int index) {
 static void capturer_document_actif(void) {
     if (g_document_actif < 0) return;
     int longueur = GetWindowTextLengthW(g_editeur);
-    wchar_t *texte = malloc(sizeof(wchar_t) * (longueur + 1));
+    wchar_t *texte = allouer(sizeof(wchar_t) * (longueur + 1));
     GetWindowTextW(g_editeur, texte, longueur + 1);
     free(g_documents[g_document_actif].contenu);
     g_documents[g_document_actif].contenu = texte;
@@ -632,7 +641,7 @@ static void rechercher_suivant(const wchar_t *motif) {
     if (!motif || motif[0] == L'\0') return;
 
     int longueur = GetWindowTextLengthW(g_editeur);
-    wchar_t *texte = malloc(sizeof(wchar_t) * (longueur + 1));
+    wchar_t *texte = allouer(sizeof(wchar_t) * (longueur + 1));
     GetWindowTextW(g_editeur, texte, longueur + 1);
 
     DWORD sel_debut, sel_fin;
@@ -708,7 +717,7 @@ static char *http_get(const wchar_t *hote, const wchar_t *chemin) {
 
     if (ok) {
         size_t capacite = 4096, taille = 0;
-        resultat = malloc(capacite);
+        resultat = allouer(capacite);
         DWORD disponible;
         while (WinHttpQueryDataAvailable(requete, &disponible) && disponible > 0) {
             if (taille + disponible + 1 > capacite) {
@@ -774,7 +783,7 @@ static DWORD WINAPI thread_verifier_maj(LPVOID param) {
 
     if (trouve && version_plus_recente(tag)) {
         int longueur_large = MultiByteToWideChar(CP_UTF8, 0, tag, -1, NULL, 0);
-        wchar_t *large = malloc(sizeof(wchar_t) * longueur_large);
+        wchar_t *large = allouer(sizeof(wchar_t) * longueur_large);
         MultiByteToWideChar(CP_UTF8, 0, tag, -1, large, longueur_large);
         PostMessageW(g_fenetre, WM_APP_MAJ_DISPONIBLE, 0, (LPARAM)large);
     } else if (!silencieux) {
@@ -802,7 +811,7 @@ static DWORD WINAPI thread_lecture_sortie(LPVOID param) {
     while (ReadFile(p->pipe_lecture, tampon, sizeof(tampon) - 1, &lu, NULL) && lu > 0) {
         tampon[lu] = '\0';
         int longueur_large = MultiByteToWideChar(CP_UTF8, 0, tampon, -1, NULL, 0);
-        wchar_t *large = malloc(sizeof(wchar_t) * longueur_large);
+        wchar_t *large = allouer(sizeof(wchar_t) * longueur_large);
         MultiByteToWideChar(CP_UTF8, 0, tampon, -1, large, longueur_large);
         PostMessageW(g_fenetre, WM_APP_SORTIE_TEXTE, 0, (LPARAM)large);
     }
@@ -828,7 +837,7 @@ static BOOL obtenir_chemin_frere(const wchar_t *nom_exe, wchar_t *dehors, DWORD 
 
 static void ecrire_utf8(HANDLE pipe, const wchar_t *texte) {
     int taille_utf8 = WideCharToMultiByte(CP_UTF8, 0, texte, -1, NULL, 0, NULL, NULL);
-    char *utf8 = malloc(taille_utf8);
+    char *utf8 = allouer(taille_utf8);
     WideCharToMultiByte(CP_UTF8, 0, texte, -1, utf8, taille_utf8, NULL, NULL);
     DWORD ecrit;
     WriteFile(pipe, utf8, (DWORD)strlen(utf8), &ecrit, NULL);
@@ -922,7 +931,7 @@ static void lancer_processus(const wchar_t *nom_exe, const wchar_t *argument_sup
     g_processus_courant = pi.hProcess;
     g_processus_actif = TRUE;
 
-    ParametresThread *params = malloc(sizeof(ParametresThread));
+    ParametresThread *params = allouer(sizeof(ParametresThread));
     params->pipe_lecture = sortie_lecture;
     params->processus = pi.hProcess;
     CloseHandle(CreateThread(NULL, 0, thread_lecture_sortie, params, 0, NULL));
@@ -1049,14 +1058,14 @@ static BOOL charger_fichier(const wchar_t *chemin) {
     if (f == INVALID_HANDLE_VALUE) return FALSE;
     DWORD taille = GetFileSize(f, NULL);
     if (taille > TAILLE_FICHIER_MAX) { CloseHandle(f); return FALSE; }
-    char *utf8 = malloc((size_t)taille + 1);
+    char *utf8 = allouer((size_t)taille + 1);
     DWORD lu = 0;
     ReadFile(f, utf8, taille, &lu, NULL);
     utf8[lu] = '\0';
     CloseHandle(f);
 
     int longueur_large = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, NULL, 0);
-    wchar_t *large = malloc(sizeof(wchar_t) * longueur_large);
+    wchar_t *large = allouer(sizeof(wchar_t) * longueur_large);
     MultiByteToWideChar(CP_UTF8, 0, utf8, -1, large, longueur_large);
     free(utf8);
 
@@ -1105,11 +1114,11 @@ static BOOL enregistrer_fichier(void) {
     if (g_chemin_fichier[0] == L'\0') return FALSE;
 
     int longueur = GetWindowTextLengthW(g_editeur);
-    wchar_t *texte = malloc(sizeof(wchar_t) * (longueur + 1));
+    wchar_t *texte = allouer(sizeof(wchar_t) * (longueur + 1));
     GetWindowTextW(g_editeur, texte, longueur + 1);
 
     int taille_utf8 = WideCharToMultiByte(CP_UTF8, 0, texte, -1, NULL, 0, NULL, NULL);
-    char *utf8 = malloc(taille_utf8);
+    char *utf8 = allouer(taille_utf8);
     WideCharToMultiByte(CP_UTF8, 0, texte, -1, utf8, taille_utf8, NULL, NULL);
 
     HANDLE f = CreateFileW(g_chemin_fichier, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -1429,7 +1438,7 @@ static void gerer_commande(HWND hwnd, WPARAM wp, LPARAM lp) {
 static void envoyer_ligne_entree(void) {
     if (!g_pipe_entree_ecriture) return;
     int longueur = GetWindowTextLengthW(g_entree_commande);
-    wchar_t *texte = malloc(sizeof(wchar_t) * (longueur + 3)); /* \r, \n et fin */
+    wchar_t *texte = allouer(sizeof(wchar_t) * (longueur + 3)); /* \r, \n et fin */
     GetWindowTextW(g_entree_commande, texte, longueur + 1);
     wcscat(texte, L"\r\n");
 

@@ -187,8 +187,8 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         Texte *t = texte_entete(args[0].comme.texte);
         size_t debut = borner(args[1], t->caracteres), fin = borner(args[2], t->caracteres);
         if (debut >= fin) return valeur_texte("");
-        size_t octet_debut = utf8_decalage(t->donnees, t->octets, debut);
-        size_t octets = utf8_decalage(t->donnees + octet_debut, t->octets - octet_debut, fin - debut);
+        size_t octet_debut = texte_decalage(t, debut);
+        size_t octets = texte_decalage(t, fin) - octet_debut;
         return valeur_texte_n(t->donnees + octet_debut, octets);
     }
 

@@ -2,6 +2,19 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [Non publie]
+
+### Modifie
+- Textes accentues : les parcourir lettre par lettre ne ralentit plus avec la
+  longueur (40 000 lettres : 7,8 s avant, 0,14 s maintenant).
+- Ajouts repetes a un texte environ quatre fois plus rapides, boucles et
+  calculs entiers 15 a 30 % plus rapides.
+
+### Securite
+- Un texte ne peut plus depasser 1 Go : un ajout sans fin donne une erreur
+  au lieu de remplir la memoire de l'ordinateur.
+- Editeur : message clair quand la memoire manque.
+
 ## [1.1.1] - 2026-12-30
 
 ### Securite

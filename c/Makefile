@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -O2 -Wall -Wextra -std=gnu11 -fstack-protector-strong -D_FORTIFY_SOURCE=2
+CFLAGS = -O3 -Wall -Wextra -std=gnu11 -fstack-protector-strong -D_FORTIFY_SOURCE=2
 LDFLAGS = -lm
 
 SRC_COMMUNS = lexer.c analyseur.c valeur.c memoire.c environnement.c symbole.c utf8.c \
@@ -57,7 +57,7 @@ easy_editeur.exe: editeur.c ressources_editeur.o
 # Version navigateur (site/essayer), avec Emscripten : le resultat est
 # versionne, a regenerer quand l'interpreteur ou la bibliotheque change.
 navigateur: main.c $(SRC_COMMUNS)
-	emcc -O2 -std=gnu11 -o ../site/essayer/easylang.js $^ \
+	emcc -O3 -std=gnu11 -o ../site/essayer/easylang.js $^ \
 		-sMODULARIZE -sEXPORT_NAME=EasyLang -sENVIRONMENT=worker,node \
 		-sEXPORTED_RUNTIME_METHODS=FS,callMain -sEXIT_RUNTIME -sINVOKE_RUN=0 \
 		-sALLOW_MEMORY_GROWTH -sSTACK_SIZE=4MB -sSUPPORT_LONGJMP=wasm \

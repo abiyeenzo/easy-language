@@ -128,7 +128,7 @@ static int indice_reel(Valeur index, size_t taille, int ligne) {
 
 static Valeur caractere_a(Valeur texte, int indice) {
     Texte *t = texte_entete(texte.comme.texte);
-    size_t debut = t->caracteres == t->octets ? (size_t)indice : utf8_decalage(t->donnees, t->octets, (size_t)indice);
+    size_t debut = texte_decalage(t, (size_t)indice);
     int32_t code;
     return valeur_texte_n(t->donnees + debut, (size_t)utf8_lire(t->donnees + debut, t->octets - debut, &code));
 }
@@ -431,7 +431,6 @@ _Noreturn static void debordement(int ligne) {
     erreur_execution(ligne, "resultat trop grand pour un entier (convertir en reel, par exemple x * 1.0)");
 }
 
-#define TEXTE_MAX ((size_t)1 << 30)
 
 static Valeur repeter_texte(Valeur texte, int64_t fois, int ligne) {
     size_t n = texte_entete(texte.comme.texte)->octets;
@@ -448,8 +447,10 @@ static Valeur repeter_texte(Valeur texte, int64_t fois, int ligne) {
 static Valeur concatener_texte(Valeur g, Valeur d) {
     char *lg = g.type == V_TEXTE ? NULL : valeur_formater(g);
     char *ld = d.type == V_TEXTE ? NULL : valeur_formater(d);
-    Valeur v = valeur_texte_concat(lg ? lg : g.comme.texte, lg ? strlen(lg) : texte_entete(g.comme.texte)->octets,
-                                   ld ? ld : d.comme.texte, ld ? strlen(ld) : texte_entete(d.comme.texte)->octets);
+    const char *a = lg ? lg : g.comme.texte, *b = ld ? ld : d.comme.texte;
+    size_t na = lg ? strlen(lg) : texte_entete(a)->octets, nb = ld ? strlen(ld) : texte_entete(b)->octets;
+    Valeur v = valeur_texte_concat(a, na, lg ? utf8_compter(a, na) : texte_entete(a)->caracteres,
+                                   b, nb, ld ? utf8_compter(b, nb) : texte_entete(b)->caracteres);
     free(lg);
     free(ld);
     return v;
@@ -539,6 +540,21 @@ static Valeur evaluer_binaire(Noeud *n, Environnement *env) {
     if (g.type >= V_TEXTE) racine_pousser(g);
     Valeur d = evaluer(n->droite, env);
     g_nb_racines = base;
+    if (g.type == V_ENTIER && d.type == V_ENTIER) {
+        int64_t x = g.comme.entier, y = d.comme.entier, z;
+        switch (n->operateur) {
+            case OP_PLUS: if (!__builtin_add_overflow(x, y, &z)) return valeur_entier(z); break;
+            case OP_MOINS: if (!__builtin_sub_overflow(x, y, &z)) return valeur_entier(z); break;
+            case OP_FOIS: if (!__builtin_mul_overflow(x, y, &z)) return valeur_entier(z); break;
+            case OP_INF: return valeur_booleen(x < y);
+            case OP_SUP: return valeur_booleen(x > y);
+            case OP_INF_EGAL: return valeur_booleen(x <= y);
+            case OP_SUP_EGAL: return valeur_booleen(x >= y);
+            case OP_EGAL: return valeur_booleen(x == y);
+            case OP_DIFFERENT: return valeur_booleen(x != y);
+            default: break;
+        }
+    }
     return appliquer(n->operateur, g, d, n->ligne);
 }
 
@@ -864,24 +880,42 @@ static Valeur evaluer_nombre(Noeud *n, Environnement *env) {
     return v;
 }
 
-static Resultat executer_tour(Noeud *n, Environnement *env, Valeur v) {
+/* Un bloc qui ne declare rien n'a pas besoin de sa propre portee. */
+static int bloc_declare(Noeud **instructions, int n) {
+    for (int i = 0; i < n; i++) {
+        switch (instructions[i]->type) {
+            case N_DECLARATION: case N_DEMANDE: case N_FONCTION_DEF: case N_IMPORTATION: return 1;
+            default: break;
+        }
+    }
+    return 0;
+}
+
+static Resultat executer_sous_bloc(Noeud **instructions, int n, Environnement *env) {
+    if (!bloc_declare(instructions, n)) return executer_bloc(instructions, n, env);
     Environnement *sous_env = environnement_creer(env);
-    environnement_ajouter(sous_env, n->nom, v);
-    Resultat r = executer_bloc(n->bloc, n->nb_bloc, sous_env);
+    Resultat r = executer_bloc(instructions, n, sous_env);
     environnement_detruire(sous_env);
     return r;
 }
 
-static Resultat executer_pour(Noeud *n, Environnement *env) {
-    Valeur depart = evaluer_nombre(n->depart, env);
-    Valeur fin = evaluer_nombre(n->fin, env);
-    Valeur pas = n->pas ? evaluer_nombre(n->pas, env) : valeur_entier(1);
-    if (valeur_comme_reel(pas) == 0.0) erreur_execution(n->ligne, "le pas d'une boucle 'pour' ne peut pas etre zero");
+/* La meme portee sert a tous les tours, sauf si une fonction creee dans la
+   boucle l'a gardee. */
+static Resultat executer_tour(Noeud *n, Environnement *env, Environnement **portee, Valeur v) {
+    if ((*portee)->capture) {
+        environnement_detruire(*portee);
+        *portee = environnement_creer(env);
+    }
+    (*portee)->compte = 0;
+    environnement_ajouter(*portee, n->nom, v);
+    return executer_bloc(n->bloc, n->nb_bloc, *portee);
+}
 
+static Resultat parcourir_nombres(Noeud *n, Environnement *env, Environnement *portee, Valeur depart, Valeur fin, Valeur pas) {
     if (depart.type == V_ENTIER && fin.type == V_ENTIER && pas.type == V_ENTIER) {
         long long i = depart.comme.entier, dernier = fin.comme.entier, p = pas.comme.entier;
         while (p > 0 ? i <= dernier : i >= dernier) {
-            Resultat r = executer_tour(n, env, valeur_entier(i));
+            Resultat r = executer_tour(n, env, &portee, valeur_entier(i));
             if (r.statut == STATUT_ARRETE) break;
             if (r.statut == STATUT_RETOURNE) return r;
             if (__builtin_add_overflow(i, p, &i)) break;
@@ -896,11 +930,22 @@ static Resultat executer_pour(Noeud *n, Environnement *env) {
     for (double k = 0;; k++) {
         double x = d + k * p;
         if (!(p > 0 ? x <= f + tolerance : x >= f - tolerance)) break;
-        Resultat r = executer_tour(n, env, valeur_reel(x));
+        Resultat r = executer_tour(n, env, &portee, valeur_reel(x));
         if (r.statut == STATUT_ARRETE) break;
         if (r.statut == STATUT_RETOURNE) return r;
     }
     return resultat_normal();
+}
+
+static Resultat executer_pour(Noeud *n, Environnement *env) {
+    Valeur depart = evaluer_nombre(n->depart, env);
+    Valeur fin = evaluer_nombre(n->fin, env);
+    Valeur pas = n->pas ? evaluer_nombre(n->pas, env) : valeur_entier(1);
+    if (valeur_comme_reel(pas) == 0.0) erreur_execution(n->ligne, "le pas d'une boucle 'pour' ne peut pas etre zero");
+    int profondeur = environnement_profondeur();
+    Resultat r = parcourir_nombres(n, env, environnement_creer(env), depart, fin, pas);
+    environnement_retablir(profondeur);
+    return r;
 }
 
 static Resultat executer_pour_chaque(Noeud *n, Environnement *env) {
@@ -912,10 +957,12 @@ static Resultat executer_pour_chaque(Noeud *n, Environnement *env) {
     }
     racine_pousser(iterable);
     Resultat r = resultat_normal();
+    int profondeur = environnement_profondeur();
+    Environnement *portee = environnement_creer(env);
     if (iterable.type == V_LISTE) {
         /* la liste peut changer de taille pendant le parcours */
         for (int i = 0; i < iterable.comme.liste->compte; i++) {
-            r = executer_tour(n, env, iterable.comme.liste->elements[i]);
+            r = executer_tour(n, env, &portee, iterable.comme.liste->elements[i]);
             if (r.statut == STATUT_ARRETE || r.statut == STATUT_RETOURNE) break;
         }
     } else {
@@ -923,11 +970,12 @@ static Resultat executer_pour_chaque(Noeud *n, Environnement *env) {
         for (size_t i = 0; i < taille;) {
             int32_t code;
             size_t k = (size_t)utf8_lire(iterable.comme.texte + i, taille - i, &code);
-            r = executer_tour(n, env, valeur_texte_n(iterable.comme.texte + i, k));
+            r = executer_tour(n, env, &portee, valeur_texte_n(iterable.comme.texte + i, k));
             if (r.statut == STATUT_ARRETE || r.statut == STATUT_RETOURNE) break;
             i += k;
         }
     }
+    environnement_retablir(profondeur);
     g_nb_racines = base;
     return r.statut == STATUT_RETOURNE ? r : resultat_normal();
 }
@@ -1022,26 +1070,16 @@ static Resultat executer_instruction(Noeud *n, Environnement *env) {
         case N_SI: {
             for (int i = 0; i < n->nb_branches; i++) {
                 if (valeur_est_vraie(evaluer(n->branches[i].condition, env))) {
-                    Environnement *sous_env = environnement_creer(env);
-                    Resultat r = executer_bloc(n->branches[i].bloc, n->branches[i].nb_bloc, sous_env);
-                    environnement_detruire(sous_env);
-                    return r;
+                    return executer_sous_bloc(n->branches[i].bloc, n->branches[i].nb_bloc, env);
                 }
             }
-            if (n->sinon) {
-                Environnement *sous_env = environnement_creer(env);
-                Resultat r = executer_bloc(n->sinon, n->nb_sinon, sous_env);
-                environnement_detruire(sous_env);
-                return r;
-            }
+            if (n->sinon) return executer_sous_bloc(n->sinon, n->nb_sinon, env);
             return resultat_normal();
         }
 
         case N_TANTQUE: {
             while (valeur_est_vraie(evaluer(n->expression, env))) {
-                Environnement *sous_env = environnement_creer(env);
-                Resultat r = executer_bloc(n->bloc, n->nb_bloc, sous_env);
-                environnement_detruire(sous_env);
+                Resultat r = executer_sous_bloc(n->bloc, n->nb_bloc, env);
                 if (r.statut == STATUT_ARRETE) break;
                 if (r.statut == STATUT_RETOURNE) return r;
             }

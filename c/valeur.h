@@ -108,10 +108,16 @@ static inline double valeur_comme_reel(Valeur v) { return v.type == V_ENTIER ? (
 static inline Texte *texte_entete(const char *donnees) { return (Texte *)(donnees - offsetof(Texte, donnees)); }
 
 Valeur valeur_texte(const char *s);
+/* Position en octets d'un caractere. Reprend de la derniere demandee : un
+   parcours lettre par lettre ne relit pas le texte depuis le debut. */
+size_t texte_decalage(Texte *t, size_t indice);
+void texte_oublier_position(void);
 Valeur valeur_texte_n(const char *s, size_t octets);
 /* Texte jamais libere : constantes de l'arbre syntaxique. */
 Valeur valeur_texte_permanent(const char *s, size_t octets);
-Valeur valeur_texte_concat(const char *a, size_t la, const char *b, size_t lb);
+#define TEXTE_MAX ((size_t)1 << 30)
+/* ca et cb : nombre de caracteres de a et de b */
+Valeur valeur_texte_concat(const char *a, size_t la, size_t ca, const char *b, size_t lb, size_t cb);
 Valeur valeur_liste_vide(void);
 Valeur valeur_dico_vide(void);
 Valeur valeur_module(ModuleVal *m);

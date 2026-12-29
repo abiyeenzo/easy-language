@@ -114,7 +114,7 @@ Valeur *environnement_chercher(Environnement *env, const char *nom) {
     return NULL;
 }
 
-Valeur *environnement_chercher_cache(Environnement *env, const char *nom, int *niveau, int *indice) {
+Valeur *environnement_chercher_cache_lent(Environnement *env, const char *nom, int *niveau, int *indice) {
     if (*niveau >= 0) {
         /* Une portee plus proche a pu declarer le meme nom depuis que la
            position a ete retenue. Un nom declare une seule fois dans tout

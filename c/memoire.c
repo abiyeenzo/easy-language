@@ -171,6 +171,7 @@ static void liberer(Objet *o) {
 }
 
 void memoire_ramasser(void) {
+    texte_oublier_position();
     for (int i = 0; i < g_nb_racines; i++) memoire_marquer(g_racines[i]);
     for (int i = 0; i < g_nb_permanentes; i++) memoire_marquer(g_permanentes[i]);
     environnement_marquer_racines();
