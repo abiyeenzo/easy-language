@@ -105,6 +105,54 @@ Valeur valeur_module(ModuleVal *m) {
     return v;
 }
 
+Valeur *membres_chercher(Membres *m, const char *nom) {
+    for (int i = 0; i < m->compte; i++) if (m->noms[i] == nom) return &m->valeurs[i];
+    return NULL;
+}
+
+void membres_definir(Membres *m, const char *nom, Valeur v) {
+    Valeur *existant = membres_chercher(m, nom);
+    if (existant) { *existant = v; return; }
+    if (m->compte >= m->capacite) {
+        int capacite = m->capacite ? m->capacite * 2 : 4;
+        m->noms = memoire_reallouer(m->noms, sizeof(char *) * (size_t)capacite);
+        m->valeurs = memoire_reallouer(m->valeurs, sizeof(Valeur) * (size_t)capacite);
+        memoire_compter((long long)(sizeof(char *) + sizeof(Valeur)) * (capacite - m->capacite));
+        m->capacite = capacite;
+    }
+    m->noms[m->compte] = nom;
+    m->valeurs[m->compte++] = v;
+}
+
+Valeur *classe_methode(Classe *c, const char *nom) {
+    for (; c; c = c->parent) {
+        Valeur *v = membres_chercher(&c->methodes, nom);
+        if (v) return v;
+    }
+    return NULL;
+}
+
+Valeur valeur_classe(const char *nom, Classe *parent) {
+    Classe *c = memoire_objet(O_CLASSE, sizeof(Classe));
+    c->nom = nom;
+    c->parent = parent;
+    memset(&c->methodes, 0, sizeof(c->methodes));
+    Valeur v;
+    v.type = V_CLASSE;
+    v.comme.classe = c;
+    return v;
+}
+
+Valeur valeur_instance(Classe *classe) {
+    Instance *o = memoire_objet(O_INSTANCE, sizeof(Instance));
+    o->classe = classe;
+    memset(&o->champs, 0, sizeof(o->champs));
+    Valeur v;
+    v.type = V_OBJET;
+    v.comme.instance = o;
+    return v;
+}
+
 const char *valeur_nom_type(Valeur v) {
     switch (v.type) {
         case V_RIEN: return "rien";
@@ -116,6 +164,8 @@ const char *valeur_nom_type(Valeur v) {
         case V_DICO: return "dictionnaire";
         case V_FONCTION: return "fonction";
         case V_MODULE: return "module";
+        case V_CLASSE: return "classe";
+        case V_OBJET: return "objet";
     }
     return "inconnu";
 }
@@ -129,7 +179,7 @@ int valeur_est_vraie(Valeur v) {
         case V_TEXTE: return v.comme.texte[0] != '\0';
         case V_LISTE: return v.comme.liste->compte > 0;
         case V_DICO: return v.comme.dico->compte > 0;
-        case V_FONCTION: case V_MODULE: return 1;
+        case V_FONCTION: case V_MODULE: case V_CLASSE: case V_OBJET: return 1;
     }
     return 0;
 }
@@ -184,6 +234,8 @@ static int egales(Valeur a, Valeur b, int profondeur) {
         }
         case V_FONCTION: return a.comme.fonction == b.comme.fonction;
         case V_MODULE: return a.comme.module == b.comme.module;
+        case V_CLASSE: return a.comme.classe == b.comme.classe;
+        case V_OBJET: return a.comme.instance == b.comme.instance;
         default: return 0;
     }
 }
@@ -226,6 +278,12 @@ static void formater(Tampon *t, Valeur v, int profondeur) {
         case V_TEXTE: tampon_ajouter(t, v.comme.texte, texte_entete(v.comme.texte)->octets); return;
         case V_FONCTION:
             tampon_texte(t, "<fonction "); tampon_texte(t, v.comme.fonction->nom); tampon_texte(t, ">");
+            return;
+        case V_CLASSE:
+            tampon_texte(t, "<classe "); tampon_texte(t, v.comme.classe->nom); tampon_texte(t, ">");
+            return;
+        case V_OBJET:
+            tampon_texte(t, "<objet "); tampon_texte(t, v.comme.instance->classe->nom); tampon_texte(t, ">");
             return;
         case V_MODULE:
             tampon_texte(t, "<module "); tampon_texte(t, v.comme.module->nom); tampon_texte(t, ">");

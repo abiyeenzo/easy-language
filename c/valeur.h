@@ -20,9 +20,11 @@ typedef enum {
     V_DICO,
     V_FONCTION,
     V_MODULE,
+    V_CLASSE,
+    V_OBJET,
 } TypeValeur;
 
-typedef enum { O_TEXTE, O_LISTE, O_DICO, O_FONCTION, O_ENVIRONNEMENT } TypeObjet;
+typedef enum { O_TEXTE, O_LISTE, O_DICO, O_FONCTION, O_ENVIRONNEMENT, O_CLASSE, O_INSTANCE } TypeObjet;
 
 /* En-tete commun a tout ce que le ramasse-miettes libere (voir memoire.h). */
 typedef struct Objet {
@@ -78,6 +80,27 @@ typedef struct {
     Environnement *environnement;
 } ModuleVal;
 
+/* Methodes d'une classe ou champs d'un objet. Les noms sont des symboles :
+   les comparer revient a comparer des adresses. */
+typedef struct {
+    const char **noms;
+    Valeur *valeurs;
+    int compte, capacite;
+} Membres;
+
+typedef struct Classe {
+    Objet objet;
+    const char *nom;
+    struct Classe *parent;
+    Membres methodes;
+} Classe;
+
+typedef struct {
+    Objet objet;
+    Classe *classe;
+    Membres champs;
+} Instance;
+
 struct Valeur {
     TypeValeur type;
     union {
@@ -89,6 +112,8 @@ struct Valeur {
         Dico *dico;
         FonctionVal *fonction;
         ModuleVal *module;
+        Classe *classe;
+        Instance *instance;
     } comme;
 };
 
@@ -106,6 +131,13 @@ static inline Valeur valeur_booleen(int b) { Valeur v; v.type = V_BOOLEEN; v.com
 static inline int valeur_est_nombre(Valeur v) { return v.type == V_ENTIER || v.type == V_REEL; }
 static inline double valeur_comme_reel(Valeur v) { return v.type == V_ENTIER ? (double)v.comme.entier : v.comme.reel; }
 static inline Texte *texte_entete(const char *donnees) { return (Texte *)(donnees - offsetof(Texte, donnees)); }
+
+Valeur *membres_chercher(Membres *m, const char *nom);
+void membres_definir(Membres *m, const char *nom, Valeur v);
+/* Methode de la classe ou d'un de ses parents, ou NULL. */
+Valeur *classe_methode(Classe *c, const char *nom);
+Valeur valeur_classe(const char *nom, Classe *parent);
+Valeur valeur_instance(Classe *classe);
 
 Valeur valeur_texte(const char *s);
 /* Position en octets d'un caractere. Reprend de la derniere demandee : un

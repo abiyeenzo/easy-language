@@ -601,10 +601,29 @@ static Valeur lire_index(Valeur conteneur, Valeur index, int ligne) {
     erreur_levee_f(ligne, "impossible d'indexer cette valeur (%s)", valeur_nom_type(conteneur));
 }
 
+static Valeur creer_fonction(Noeud *n, Environnement *env) {
+    FonctionVal *f = memoire_objet(O_FONCTION, sizeof(FonctionVal));
+    f->nom = n->nom;
+    f->parametres = n->parametres;
+    f->nb_parametres = n->nb_parametres;
+    f->bloc = n->bloc;
+    f->nb_instructions = n->nb_bloc;
+    f->env_definition = env;
+    f->source = g_source;
+    environnement_capturer(env);
+    Valeur v;
+    v.type = V_FONCTION;
+    v.comme.fonction = f;
+    return v;
+}
+
+static Valeur construire_objet(Classe *c, int place, int nb, int ligne);
+
 static Valeur evaluer_appel(Noeud *n, Environnement *env) {
     int base = g_nb_racines;
+    racine_pousser(valeur_rien()); /* place de l'objet si on appelle une classe */
     for (int i = 0; i < n->nb_enfants; i++) racine_pousser(evaluer(n->enfants[i], env));
-    Valeur *args = g_racines + base;
+    Valeur *args = g_racines + base + 1;
 
     /* Une fonction du script l'emporte sur un natif du meme nom. Si aucun
        fichier ne declare ce nom, inutile de la chercher. */
@@ -616,6 +635,9 @@ static Valeur evaluer_appel(Noeud *n, Environnement *env) {
     }
     if (cible && cible->type == V_FONCTION) {
         resultat = appeler_fonction(cible->comme.fonction, args, n->nb_enfants, n->ligne);
+    } else if (cible && cible->type == V_CLASSE) {
+        g_racines[base] = *cible;
+        resultat = construire_objet(cible->comme.classe, base, n->nb_enfants, n->ligne);
     } else if (groupe != NATIF_AUCUN) {
         resultat = executer_native(groupe, n->nom, args, n->nb_enfants, n->ligne);
     } else if (cible) {
@@ -627,12 +649,91 @@ static Valeur evaluer_appel(Noeud *n, Environnement *env) {
     return resultat;
 }
 
-static Valeur lire_membre(Noeud *n, Environnement *env) {
-    Valeur cible = evaluer(n->cible, env);
+static Valeur membre_de(Valeur cible, Noeud *n) {
+    if (cible.type == V_OBJET) {
+        Valeur *v = membres_chercher(&cible.comme.instance->champs, n->nom);
+        if (!v) v = classe_methode(cible.comme.instance->classe, n->nom);
+        if (!v) erreur_levee_f(n->ligne, "cet objet %.100s n'a pas de '%.100s'", cible.comme.instance->classe->nom, n->nom);
+        return *v;
+    }
+    if (cible.type == V_CLASSE) {
+        Valeur *v = classe_methode(cible.comme.classe, n->nom);
+        if (!v) erreur_levee_f(n->ligne, "la classe %.100s n'a pas de fonction '%.100s'", cible.comme.classe->nom, n->nom);
+        return *v;
+    }
     if (cible.type != V_MODULE) erreur_levee_f(n->ligne, "impossible d'acceder a '%.100s': ce n'est pas un module (%s)", n->nom, valeur_nom_type(cible));
     Valeur *v = environnement_chercher(cible.comme.module->environnement, n->nom);
     if (!v) erreur_levee_f(n->ligne, "le module '%.100s' n'exporte pas '%.100s'", cible.comme.module->nom, n->nom);
     return *v;
+}
+
+static Valeur lire_membre(Noeud *n, Environnement *env) { return membre_de(evaluer(n->cible, env), n); }
+
+/* args[0] est l'objet, deja sur la pile des racines avec les autres. */
+static Valeur appeler_methode(FonctionVal *f, const Valeur *args, int nb, int ligne) {
+    if (nb != f->nb_parametres) {
+        erreur_levee_f(ligne, "la fonction '%s' attend %d argument(s) en plus de l'objet, recu %d", f->nom, f->nb_parametres - 1, nb - 1);
+    }
+    return appeler_fonction(f, args, nb, ligne);
+}
+
+/* g_racines[place] est libre et recoit l'objet ; ses arguments le suivent. */
+static Valeur construire_objet(Classe *c, int place, int nb, int ligne) {
+    static const char *creer = NULL;
+    if (!creer) creer = symbole_interner("creer", 5);
+    Valeur classe = g_racines[place];
+    racine_pousser(classe);
+    Valeur o = g_racines[place] = valeur_instance(c);
+    Valeur *f = classe_methode(c, creer);
+    if (f) appeler_methode(f->comme.fonction, g_racines + place, nb + 1, ligne);
+    else if (nb > 0) erreur_levee_f(ligne, "la classe %.100s n'a pas de fonction 'creer' : elle n'attend aucun argument", c->nom);
+    return o;
+}
+
+static Valeur appeler_membre(Noeud *n, Environnement *env) {
+    int base = g_nb_racines;
+    Valeur cible = evaluer(n->cible, env);
+    racine_pousser(cible);
+    Valeur f = membre_de(cible, n);
+    racine_pousser(f);
+    int objet = cible.type == V_OBJET && !membres_chercher(&cible.comme.instance->champs, n->nom);
+    if (objet) racine_pousser(cible);
+    for (int i = 0; i < n->nb_enfants; i++) racine_pousser(evaluer(n->enfants[i], env));
+    Valeur r;
+    if (f.type == V_CLASSE) r = construire_objet(f.comme.classe, base + 1, n->nb_enfants, n->ligne);
+    else if (f.type != V_FONCTION) erreur_levee_f(n->ligne, "'%.200s' n'est pas une fonction", n->nom);
+    else if (objet) r = appeler_methode(f.comme.fonction, g_racines + base + 2, n->nb_enfants + 1, n->ligne);
+    else r = appeler_fonction(f.comme.fonction, g_racines + base + 2, n->nb_enfants, n->ligne);
+    g_nb_racines = base;
+    return r;
+}
+
+static void affecter_membre(Noeud *n, Environnement *env) {
+    int base = g_nb_racines;
+    Valeur cible = evaluer(n->cible, env);
+    if (cible.type != V_OBJET) erreur_levee_f(n->ligne, "impossible de changer '%.100s' : ce n'est pas un objet (%s)", n->nom, valeur_nom_type(cible));
+    racine_pousser(cible);
+    Valeur ancienne = valeur_rien();
+    if (n->composee) {
+        ancienne = membre_de(cible, n);
+        racine_pousser(ancienne);
+    }
+    Valeur v = evaluer(n->expression, env);
+    if (n->composee) v = appliquer(n->operateur, ancienne, v, n->ligne);
+    g_nb_racines = base;
+    membres_definir(&cible.comme.instance->champs, n->nom, v);
+}
+
+static void definir_classe(Noeud *n, Environnement *env) {
+    Classe *parent = NULL;
+    if (n->expression) {
+        Valeur p = evaluer(n->expression, env);
+        if (p.type != V_CLASSE) erreur_levee_f(n->ligne, "la classe parente doit etre une classe, pas %s", valeur_nom_type(p));
+        parent = p.comme.classe;
+    }
+    Valeur v = valeur_classe(n->nom, parent);
+    environnement_definir(env, n->nom, v);
+    for (int i = 0; i < n->nb_bloc; i++) membres_definir(&v.comme.classe->methodes, n->bloc[i]->nom, creer_fonction(n->bloc[i], env));
 }
 
 static Valeur evaluer(Noeud *n, Environnement *env) {
@@ -709,16 +810,7 @@ static Valeur evaluer(Noeud *n, Environnement *env) {
         case N_APPEL: return evaluer_appel(n, env);
         case N_ACCES_MEMBRE: return lire_membre(n, env);
 
-        case N_APPEL_METHODE: {
-            Valeur f = lire_membre(n, env);
-            if (f.type != V_FONCTION) erreur_levee_f(n->ligne, "'%.200s' n'est pas une fonction", n->nom);
-            int base = g_nb_racines;
-            racine_pousser(f);
-            for (int i = 0; i < n->nb_enfants; i++) racine_pousser(evaluer(n->enfants[i], env));
-            Valeur r = appeler_fonction(f.comme.fonction, g_racines + base + 1, n->nb_enfants, n->ligne);
-            g_nb_racines = base;
-            return r;
-        }
+        case N_APPEL_METHODE: return appeler_membre(n, env);
 
         default: erreur_execution(n->ligne, "noeud d'expression inconnu");
     }
@@ -925,7 +1017,7 @@ static Valeur evaluer_nombre(Noeud *n, Environnement *env) {
 static int bloc_declare(Noeud **instructions, int n) {
     for (int i = 0; i < n; i++) {
         switch (instructions[i]->type) {
-            case N_DECLARATION: case N_DEMANDE: case N_FONCTION_DEF: case N_IMPORTATION: return 1;
+            case N_DECLARATION: case N_DEMANDE: case N_FONCTION_DEF: case N_IMPORTATION: case N_CLASSE: return 1;
             default: break;
         }
     }
@@ -1130,22 +1222,17 @@ static Resultat executer_instruction(Noeud *n, Environnement *env) {
         case N_POUR: return executer_pour(n, env);
         case N_POUR_CHAQUE: return executer_pour_chaque(n, env);
 
-        case N_FONCTION_DEF: {
-            FonctionVal *f = memoire_objet(O_FONCTION, sizeof(FonctionVal));
-            f->nom = n->nom;
-            f->parametres = n->parametres;
-            f->nb_parametres = n->nb_parametres;
-            f->bloc = n->bloc;
-            f->nb_instructions = n->nb_bloc;
-            f->env_definition = env;
-            f->source = g_source;
-            environnement_capturer(env);
-            Valeur v;
-            v.type = V_FONCTION;
-            v.comme.fonction = f;
-            environnement_definir(env, n->nom, v);
+        case N_FONCTION_DEF:
+            environnement_definir(env, n->nom, creer_fonction(n, env));
             return resultat_normal();
-        }
+
+        case N_CLASSE:
+            definir_classe(n, env);
+            return resultat_normal();
+
+        case N_AFFECTATION_MEMBRE:
+            affecter_membre(n, env);
+            return resultat_normal();
 
         case N_RETOURNE: {
             Resultat r;

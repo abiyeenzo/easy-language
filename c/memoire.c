@@ -112,12 +112,24 @@ void memoire_marquer(Valeur v) {
         case V_LISTE: griser(&v.comme.liste->objet); break;
         case V_DICO: griser(&v.comme.dico->objet); break;
         case V_FONCTION: griser(&v.comme.fonction->objet); break;
+        case V_CLASSE: griser(&v.comme.classe->objet); break;
+        case V_OBJET: griser(&v.comme.instance->objet); break;
         default: break; /* les modules vivent aussi longtemps que le programme */
     }
 }
 
 void memoire_marquer_environnement(Environnement *env) {
     if (env && env->capture) griser(&env->objet);
+}
+
+static void marquer_membres(Membres *m) {
+    for (int i = 0; i < m->compte; i++) memoire_marquer(m->valeurs[i]);
+}
+
+static void liberer_membres(Membres *m) {
+    g_memoire_utilisee -= (sizeof(char *) + sizeof(Valeur)) * (size_t)m->capacite;
+    free(m->noms);
+    free(m->valeurs);
 }
 
 static void parcourir(Objet *o) {
@@ -137,6 +149,14 @@ static void parcourir(Objet *o) {
             }
             break;
         }
+        case O_CLASSE:
+            if (((Classe *)o)->parent) griser(&((Classe *)o)->parent->objet);
+            marquer_membres(&((Classe *)o)->methodes);
+            break;
+        case O_INSTANCE:
+            griser(&((Instance *)o)->classe->objet);
+            marquer_membres(&((Instance *)o)->champs);
+            break;
         case O_FONCTION: memoire_marquer_environnement(((FonctionVal *)o)->env_definition); break;
         case O_ENVIRONNEMENT: {
             Environnement *env = (Environnement *)o;
@@ -163,6 +183,14 @@ static void liberer(Objet *o) {
             free(d->index);
             break;
         }
+        case O_CLASSE:
+            g_memoire_utilisee -= sizeof(Classe);
+            liberer_membres(&((Classe *)o)->methodes);
+            break;
+        case O_INSTANCE:
+            g_memoire_utilisee -= sizeof(Instance);
+            liberer_membres(&((Instance *)o)->champs);
+            break;
         case O_FONCTION: g_memoire_utilisee -= sizeof(FonctionVal); break;
         case O_ENVIRONNEMENT:
             g_memoire_utilisee -= ((Environnement *)o)->taille_suivie;
