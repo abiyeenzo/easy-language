@@ -3,9 +3,9 @@ CFLAGS = -O3 -Wall -Wextra -std=gnu11 -fstack-protector-strong -D_FORTIFY_SOURCE
 LDFLAGS = -lm
 
 SRC_COMMUNS = lexer.c analyseur.c valeur.c memoire.c environnement.c symbole.c utf8.c \
-              erreur.c interpreteur.c util.c \
+              erreur.c interpreteur.c util.c paquet.c \
               natifs_math.c natifs_os.c natifs_reseau.c natifs_gui.c \
-              natifs_texte.c natifs_temps.c natifs_web.c bibliotheque_index.c
+              natifs_texte.c natifs_temps.c natifs_web.c natifs_json.c bibliotheque_index.c
 
 WINCC = x86_64-w64-mingw32-gcc
 WINDRES = x86_64-w64-mingw32-windres
@@ -67,6 +67,7 @@ tests: easylang easy_debogueur
 	$(CC) $(CFLAGS) -Wno-unused-result -o tests/executer_tests tests/test_interpreteur.c tests/test_debogueur.c tests/test_natifs.c tests/test_texte_temps.c tests/test_import_systeme.c tests/test_langage.c tests/aide.c
 	cd tests && ./executer_tests
 	tests/verifier_guide.sh
+	tests/verifier_programmes.sh
 
 clean:
 	rm -f easylang easylang.exe easy_debogueur easy_debogueur.exe easy_editeur.exe *.o

@@ -10,19 +10,21 @@
 
 #ifdef _WIN32
 #include <direct.h>
+#include <io.h>
 #include <windows.h>
 #else
 #include <unistd.h>
 #endif
 
 #include "interpreteur.h"
+#include "memoire.h"
 #include "util.h"
 
 int natifs_os_est(const char *nom) {
     static const char *noms[] = {
         "fichier_existe", "lire_fichier", "ecrire_fichier", "ajouter_fichier",
         "supprimer_fichier", "repertoire_courant", "variable_environnement",
-        "horodatage", "dormir",
+        "horodatage", "dormir", "remplacer_fichier",
     };
     for (size_t i = 0; i < sizeof(noms) / sizeof(noms[0]); i++) {
         if (strcmp(nom, noms[i]) == 0) return 1;
@@ -80,17 +82,36 @@ Valeur natifs_os_appeler(const char *nom, Valeur *args, int nb_args, int ligne) 
         return valeur_booleen(complet);
     }
 
+    /* Ecrit a cote puis renomme : une coupure laisse l'ancien fichier intact. */
+    if (strcmp(nom, "remplacer_fichier") == 0) {
+        if (nb_args != 2) interpreteur_erreur(ligne, "'remplacer_fichier' attend 2 arguments: chemin et contenu");
+        exiger_texte(args[0], ligne, nom);
+        exiger_texte(args[1], ligne, nom);
+        size_t n = strlen(args[0].comme.texte), longueur = strlen(args[1].comme.texte);
+        char *provisoire = memoire_allouer(n + 5);
+        memcpy(provisoire, args[0].comme.texte, n);
+        memcpy(provisoire + n, ".tmp", 5);
+        FILE *f = ouvrir_fichier(provisoire, "wb");
+        int ok = f != NULL;
+        if (f) {
+            ok = fwrite(args[1].comme.texte, 1, longueur, f) == longueur && fflush(f) == 0;
+#ifdef _WIN32
+            ok = ok && _commit(_fileno(f)) == 0;
+#else
+            ok = ok && fsync(fileno(f)) == 0;
+#endif
+            ok = (fclose(f) == 0) && ok;
+            ok = ok && deplacer_fichier(provisoire, args[0].comme.texte);
+            if (!ok) supprimer_fichier(provisoire);
+        }
+        free(provisoire);
+        return valeur_booleen(ok);
+    }
+
     if (strcmp(nom, "supprimer_fichier") == 0) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'supprimer_fichier' attend 1 argument");
         exiger_texte(args[0], ligne, "supprimer_fichier");
-#ifdef _WIN32
-        wchar_t *chemin = utf8_vers_large(args[0].comme.texte);
-        int echec = _wremove(chemin);
-        free(chemin);
-        return valeur_booleen(echec == 0);
-#else
-        return valeur_booleen(remove(args[0].comme.texte) == 0);
-#endif
+        return valeur_booleen(supprimer_fichier(args[0].comme.texte));
     }
 
     if (strcmp(nom, "repertoire_courant") == 0) {

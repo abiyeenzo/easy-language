@@ -9,6 +9,7 @@
 #include "interpreteur.h"
 #include "lexer.h"
 #include "memoire.h"
+#include "paquet.h"
 #include "util.h"
 
 #define VERSION "1.1.1"
@@ -17,6 +18,9 @@ static void afficher_aide(const char *programme) {
     printf("Easy Language %s : interpreteur en ligne de commande.\n\n", VERSION);
     printf("Usage :\n");
     printf("  %s <fichier.elg> [...]  execute un script (la suite va dans arguments())\n", programme);
+    printf("  %s --protege <fichier>  sans acces aux fichiers ni a Internet\n", programme);
+    printf("  %s construire <fichier> [sortie] [--protege]\n", programme);
+    printf("                          cree un programme a partager\n");
     printf("  %s --console            console interactive\n", programme);
     printf("  %s --version, -v        affiche la version\n", programme);
     printf("  %s --aide, -h, --help   affiche cette aide\n", programme);
@@ -91,8 +95,53 @@ static void console(void) {
     }
 }
 
+static int executer(const char *nom, char *source, const char *dossier, int nb, char **arguments) {
+    Environnement *globales = interpreteur_initialiser();
+    interpreteur_definir_arguments(nb, arguments);
+    g_source = source_creer(nom, source, 0);
+    Noeud *programme = analyseur_analyser(lexer_tokeniser(source));
+    interpreteur_definir_dossier(dossier);
+    interpreteur_executer(programme, globales);
+    return 0;
+}
+
+static int construire(int argc, char **argv) {
+    const char *script = NULL, *sortie = NULL;
+    int protege = 0;
+    for (int i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--protege") == 0) protege = 1;
+        else if (!script) script = argv[i];
+        else if (!sortie) sortie = argv[i];
+        else script = "";
+    }
+    size_t n = script ? strlen(script) : 0;
+    if (n < 5 || strcmp(script + n - 4, ".elg") != 0) {
+        fprintf(stderr, "Usage: %s construire <fichier.elg> [sortie] [--protege]\n", argv[0]);
+        return 1;
+    }
+    char defaut[4096];
+#ifdef _WIN32
+    snprintf(defaut, sizeof(defaut), "%.*s.exe", (int)(n - 4 < 4000 ? n - 4 : 4000), script);
+#else
+    snprintf(defaut, sizeof(defaut), "%.*s", (int)(n - 4 < 4000 ? n - 4 : 4000), script);
+#endif
+    if (!sortie) sortie = defaut;
+    n = strlen(sortie);
+    if (n > 4 && strcmp(sortie + n - 4, ".elg") == 0) {
+        fprintf(stderr, "Erreur: la sortie ne peut pas etre un fichier .elg\n");
+        return 1;
+    }
+    interpreteur_initialiser();
+    paquet_construire(script, sortie, protege);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     util_preparer_console(&argc, &argv);
+    if (paquet_charger()) {
+        if (paquet_protege()) interpreteur_proteger();
+        return executer(paquet_nom() + 2, paquet_lire(paquet_nom()), ".", argc - 1, argv + 1);
+    }
     if (argc == 1) {
         afficher_aide(argv[0]);
         return 0;
@@ -114,23 +163,21 @@ int main(int argc, char **argv) {
         console();
         return 0;
     }
-    if (strncmp(argv[1], "--", 2) == 0) {
-        fprintf(stderr, "Option inconnue: %s\n", argv[1]);
+    if (strcmp(argv[1], "construire") == 0) return construire(argc, argv);
+    int debut = 1;
+    if (strcmp(argv[1], "--protege") == 0 && argc > 2) {
+        interpreteur_proteger();
+        debut = 2;
+    }
+    if (strncmp(argv[debut], "--", 2) == 0) {
+        fprintf(stderr, "Option inconnue: %s\n", argv[debut]);
         fprintf(stderr, "Usage: %s <fichier.elg>\n", argv[0]);
         fprintf(stderr, "       %s --aide\n", argv[0]);
         return 1;
     }
 
-    char *source = lire_fichier(argv[1]);
-    Environnement *globales = interpreteur_initialiser();
-    interpreteur_definir_arguments(argc - 2, argv + 2);
-    g_source = source_creer(argv[1], source, 0);
-    Noeud *programme = analyseur_analyser(lexer_tokeniser(source));
-
+    char *source = lire_fichier(argv[debut]);
     char dossier[4096];
-    obtenir_dossier(dossier, sizeof(dossier), argv[1]);
-    interpreteur_definir_dossier(dossier);
-
-    interpreteur_executer(programme, globales);
-    return 0;
+    obtenir_dossier(dossier, sizeof(dossier), argv[debut]);
+    return executer(argv[debut], source, dossier, argc - debut - 1, argv + debut + 1);
 }

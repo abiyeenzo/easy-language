@@ -22,6 +22,13 @@ Environnement *interpreteur_initialiser(void);
 /* Ce que renvoie arguments() dans le script. */
 void interpreteur_definir_arguments(int nb, char **arguments);
 
+/* Mode protege : ni fichiers, ni reseau, ni reglages de l'ordinateur, et une
+   memoire limitee. Ne peut plus etre quitte. */
+void interpreteur_proteger(void);
+
+/* Fichier correspondant a un 'importe' ecrit dans un script de 'dossier'. */
+void interpreteur_chemin_module(char *dehors, size_t taille, const char *dossier, const char *nom, int systeme, int ligne);
+
 void interpreteur_executer(Noeud *programme, Environnement *globales);
 
 /* Execute une saisie de la console et affiche la valeur des expressions.

@@ -17,6 +17,7 @@ Valeur *g_racines = NULL;
 int g_nb_racines = 0;
 size_t g_memoire_utilisee = 0;
 size_t g_memoire_seuil = SEUIL_MINIMAL;
+size_t g_memoire_max = 0;
 
 static Objet *g_objets = NULL;
 static Valeur *g_permanentes = NULL;
@@ -72,6 +73,7 @@ static void chainer(Objet *o, TypeObjet type) {
 }
 
 void *memoire_objet(TypeObjet type, size_t taille) {
+    if (g_memoire_max && taille > g_memoire_max) erreur_lever(0, "trop de memoire utilisee (mode protege)");
     Objet *o = malloc(taille);
     if (!o) erreur_lever(0, "memoire insuffisante");
     chainer(o, type);
@@ -191,5 +193,7 @@ void memoire_ramasser(void) {
 #ifndef GC_STRESS
     g_memoire_seuil = g_memoire_utilisee * 2;
     if (g_memoire_seuil < SEUIL_MINIMAL) g_memoire_seuil = SEUIL_MINIMAL;
+    if (g_memoire_max && g_memoire_seuil > g_memoire_max) g_memoire_seuil = g_memoire_max;
 #endif
+    if (g_memoire_max && g_memoire_utilisee > g_memoire_max) erreur_lever(0, "trop de memoire utilisee (mode protege)");
 }

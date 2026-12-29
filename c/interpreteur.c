@@ -12,6 +12,7 @@
 #include "erreur.h"
 #include "lexer.h"
 #include "memoire.h"
+#include "paquet.h"
 #include "symbole.h"
 #include "utf8.h"
 #include "bibliotheque_index.h"
@@ -22,6 +23,7 @@
 #include "natifs_temps.h"
 #include "natifs_texte.h"
 #include "natifs_web.h"
+#include "natifs_json.h"
 #include "util.h"
 
 typedef enum { STATUT_NORMAL, STATUT_RETOURNE, STATUT_ARRETE, STATUT_CONTINUE } Statut;
@@ -344,7 +346,7 @@ typedef enum {
     NATIF_GUI,
     NATIF_TEXTE,
     NATIF_TEMPS,
-    NATIF_WEB,
+    NATIF_WEB, NATIF_JSON,
 } GroupeNatif;
 
 /* Retenu sur le symbole : chaque nom n'est cherche qu'une fois. */
@@ -359,12 +361,33 @@ static GroupeNatif groupe_natif(const char *nom) {
                  : natifs_texte_est(nom) ? NATIF_TEXTE
                  : natifs_temps_est(nom) ? NATIF_TEMPS
                  : natifs_web_est(nom) ? NATIF_WEB
+                 : natifs_json_est(nom) ? NATIF_JSON
                  : NATIF_AUCUN;
     }
     return (GroupeNatif)s->natif;
 }
 
+static int g_protege = 0;
+
+void interpreteur_proteger(void) {
+    g_protege = 1;
+    g_memoire_max = MEMOIRE_PROTEGEE;
+}
+
+/* Tout ce qui n'est pas dans cette liste est refuse. */
+static int permis_en_protege(GroupeNatif groupe, const char *nom) {
+    switch (groupe) {
+        case NATIF_CORE: case NATIF_MATH: case NATIF_TEXTE: case NATIF_TEMPS: case NATIF_GUI: case NATIF_JSON: return 1;
+        case NATIF_OS: return strcmp(nom, "horodatage") == 0 || strcmp(nom, "dormir") == 0;
+        case NATIF_WEB: return strcmp(nom, "web_echapper") == 0;
+        default: return 0;
+    }
+}
+
 static Valeur executer_native(GroupeNatif groupe, const char *nom, Valeur *args, int nb, int ligne) {
+    if (g_protege && !permis_en_protege(groupe, nom)) {
+        erreur_levee_f(ligne, "'%s' est interdit en mode protege", nom);
+    }
     switch (groupe) {
         case NATIF_CORE: return appeler_native(nom, args, nb, ligne);
         case NATIF_MATH: return natifs_math_appeler(nom, args, nb, ligne);
@@ -374,6 +397,7 @@ static Valeur executer_native(GroupeNatif groupe, const char *nom, Valeur *args,
         case NATIF_TEXTE: return natifs_texte_appeler(nom, args, nb, ligne);
         case NATIF_TEMPS: return natifs_temps_appeler(nom, args, nb, ligne);
         case NATIF_WEB: return natifs_web_appeler(nom, args, nb, ligne);
+        case NATIF_JSON: return natifs_json_appeler(nom, args, nb, ligne);
         case NATIF_AUCUN: break;
     }
     return valeur_rien();
@@ -733,20 +757,37 @@ static void resoudre_bibliotheque_systeme(char *dehors, size_t taille, const cha
     snprintf(dehors, taille, "%s/../bibliotheque/%s.elg", dossier_exe, nom);
 }
 
+/* Un programme protege n'importe que ce qui est livre avec lui. */
+static int import_local(const char *nom) {
+    size_t n = strlen(nom);
+    if (n < 5 || strcmp(nom + n - 4, ".elg") != 0 || nom[0] == '/' || strpbrk(nom, "\\:")) return 0;
+    for (const char *p = nom; p; p = strchr(p, '/')) {
+        if (*p == '/') p++;
+        if (p[0] == '.' && p[1] == '.' && (p[2] == '/' || p[2] == '\0')) return 0;
+    }
+    return 1;
+}
+
+void interpreteur_chemin_module(char *dehors, size_t taille, const char *dossier, const char *nom, int systeme, int ligne) {
+    if (!systeme) { joindre_chemin(dehors, taille, dossier, nom); return; }
+    if (!bibliotheque_index_connu(nom)) {
+        char liste[256] = "";
+        for (int i = 0; i < BIBLIOTHEQUE_INDEX_COMPTE; i++) {
+            size_t k = strlen(liste);
+            snprintf(liste + k, sizeof(liste) - k, "%s%s", i ? ", " : "", BIBLIOTHEQUE_INDEX[i].nom);
+        }
+        erreur_levee_f(ligne, "bibliotheque standard inconnue: '%.200s' (disponibles: %s)", nom, liste);
+    }
+    if (paquet_actif()) snprintf(dehors, taille, PAQUET_SYSTEME "%s", nom);
+    else resoudre_bibliotheque_systeme(dehors, taille, nom);
+}
+
 static void executer_importation(Noeud *n, Environnement *env) {
     char chemin_absolu[4096];
-    if (n->importation_systeme) {
-        if (!bibliotheque_index_connu(n->texte)) {
-            char msg[350];
-            snprintf(msg, sizeof(msg),
-                "bibliotheque standard inconnue: '%s' (disponibles: math, os, reseau, gui, texte, temps, web)",
-                n->texte);
-            erreur_execution(n->ligne, msg);
-        }
-        resoudre_bibliotheque_systeme(chemin_absolu, sizeof(chemin_absolu), n->texte);
-    } else {
-        joindre_chemin(chemin_absolu, sizeof(chemin_absolu), g_dossier_actuel, n->texte);
+    if (g_protege && !n->importation_systeme && !import_local(n->texte)) {
+        erreur_levee_f(n->ligne, "importer '%.200s' est interdit en mode protege", n->texte);
     }
+    interpreteur_chemin_module(chemin_absolu, sizeof(chemin_absolu), g_dossier_actuel, n->texte, n->importation_systeme, n->ligne);
 
     const char *alias = n->nom;
     if (!alias) {
@@ -773,7 +814,7 @@ static void executer_importation(Noeud *n, Environnement *env) {
         erreur_execution(n->ligne, msg);
     }
 
-    char *texte = lire_fichier_complet(chemin_absolu, NULL);
+    char *texte = paquet_actif() ? paquet_lire(chemin_absolu) : lire_fichier_complet(chemin_absolu, NULL);
     if (!texte) erreur_levee_f(n->ligne, "impossible d'importer '%.300s'", n->texte);
 
     Appel appel = { NULL, n->ligne, g_source, g_appels };

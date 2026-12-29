@@ -154,24 +154,56 @@ void obtenir_dossier(char *dehors, size_t taille, const char *chemin) {
     dehors[longueur] = '\0';
 }
 
-void obtenir_dossier_executable(char *dehors, size_t taille) {
+int obtenir_executable(char *dehors, size_t taille) {
 #ifdef _WIN32
     wchar_t large[4096];
     DWORD lu = GetModuleFileNameW(NULL, large, 4096);
-    if (lu == 0 || lu >= 4096) { snprintf(dehors, taille, "."); return; }
-    char *chemin_exe = large_vers_utf8(large);
+    if (lu == 0 || lu >= 4096) return 0;
+    char *chemin = large_vers_utf8(large);
+    int n = snprintf(dehors, taille, "%s", chemin);
+    free(chemin);
+    return n > 0 && (size_t)n < taille;
 #elif defined(__APPLE__)
-    char chemin_exe[4096], chemin_brut[4096];
-    uint32_t n = sizeof(chemin_brut);
-    if (_NSGetExecutablePath(chemin_brut, &n) != 0) { snprintf(dehors, taille, "."); return; }
-    if (!realpath(chemin_brut, chemin_exe)) snprintf(chemin_exe, sizeof(chemin_exe), "%s", chemin_brut);
+    char brut[4096], reel[4096];
+    uint32_t n = sizeof(brut);
+    if (_NSGetExecutablePath(brut, &n) != 0) return 0;
+    snprintf(dehors, taille, "%s", realpath(brut, reel) ? reel : brut);
+    return 1;
 #else
-    char chemin_exe[4096];
-    ssize_t lu = readlink("/proc/self/exe", chemin_exe, sizeof(chemin_exe) - 1);
-    if (lu <= 0) { snprintf(dehors, taille, "."); return; }
-    chemin_exe[lu] = '\0';
+    ssize_t lu = readlink("/proc/self/exe", dehors, taille - 1);
+    if (lu <= 0) return 0;
+    dehors[lu] = '\0';
+    return 1;
 #endif
-    obtenir_dossier(dehors, taille, chemin_exe);
+}
+
+void obtenir_dossier_executable(char *dehors, size_t taille) {
+    char chemin[4096];
+    if (obtenir_executable(chemin, sizeof(chemin))) obtenir_dossier(dehors, taille, chemin);
+    else snprintf(dehors, taille, ".");
+}
+
+int supprimer_fichier(const char *chemin) {
+#ifdef _WIN32
+    wchar_t *large = utf8_vers_large(chemin);
+    int ok = _wremove(large) == 0;
+    free(large);
+    return ok;
+#else
+    return remove(chemin) == 0;
+#endif
+}
+
+int deplacer_fichier(const char *source, const char *destination) {
+#ifdef _WIN32
+    wchar_t *a = utf8_vers_large(source), *b = utf8_vers_large(destination);
+    int ok = MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    free(a);
+    free(b);
+    return ok;
+#else
+    return rename(source, destination) == 0;
+#endif
 }
 
 char **decouper_lignes(const char *source, int *nb_dehors) {
