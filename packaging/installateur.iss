@@ -18,7 +18,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-AppCopyright=Copyright (C) 2026 Abiye Enzo. Tous droits reserves.
+AppCopyright=Copyright (C) 2026 Abiye Enzo. Licence MIT.
 ; Installation dans le profil utilisateur : aucun droit administrateur
 ; requis, coherent avec l'association de fichiers (HKCU) faite plus bas.
 DefaultDirName={userpf}\{#MyAppName}

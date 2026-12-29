@@ -467,5 +467,6 @@ l'installateur (menu Demarrer, association `.elg`, ajout au `PATH`).
 
 ## Licence
 
-Tous droits reserves © 2026 Abiye Enzo / AE Corporation. Voir
-[`LICENSE`](LICENSE).
+MIT, © 2026 Abiye Enzo / AE Corporation. Vous pouvez utiliser, modifier et
+redistribuer Easy Language, y compris dans un produit commercial, en gardant
+la mention de l'auteur. Voir [`LICENSE`](LICENSE).

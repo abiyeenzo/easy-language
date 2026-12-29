@@ -20,7 +20,7 @@ BEGIN
             VALUE "FileDescription", "Easy Language - Interpreteur"
             VALUE "FileVersion", "1.1.0.0"
             VALUE "InternalName", "easylang"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Abiye Enzo. Tous droits reserves."
+            VALUE "LegalCopyright", "Copyright (C) 2026 Abiye Enzo. Licence MIT."
             VALUE "OriginalFilename", "easylang.exe"
             VALUE "ProductName", "Easy Language"
             VALUE "ProductVersion", "1.1.0.0"

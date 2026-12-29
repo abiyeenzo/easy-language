@@ -18,6 +18,7 @@ Toutes les versions notables du projet sont documentees ici.
   fautive recopiee et liste des appels en cours.
 
 ### Modifie
+- Licence : le projet passe sous licence MIT.
 - Ramasse-miettes : la memoire est rendue pendant l'execution.
 - Un calcul entier qui depasse 64 bits donne une erreur, plus un faux resultat.
 - Textes geres en UTF-8 : `longueur("été")` vaut 3, accents
