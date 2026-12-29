@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Essayer Easy Language</title>
+<meta name="description" content="Écrivez et lancez un programme Easy Language dans votre navigateur, sans rien installer.">
+<link rel="icon" type="image/png" href="../assets/logo.png">
+<style>
+  :root { --violet: #4a2a7a; --sombre: #241238; --corail: #b9572a; --bordure: #e6e0f0; --fond: #faf8fc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1c1626; background: var(--fond); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--bordure); }
+  header img { width: 32px; }
+  header strong { flex: 1; }
+  a { color: var(--violet); }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; color: var(--sombre); }
+  .outils { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
+  button, select { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--bordure); background: #fff; cursor: pointer; }
+  #lancer { background: var(--corail); border-color: var(--corail); color: #fff; font-weight: 700; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid #b98fe0; outline-offset: 2px; }
+  .zones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  label, .titre { display: block; font-weight: 600; margin-bottom: 6px; }
+  textarea, pre { width: 100%; margin: 0; padding: 14px; border: 1px solid var(--bordure); border-radius: 8px; font: 15px/1.55 ui-monospace, Consolas, monospace; tab-size: 4; }
+  #programme { height: 420px; resize: vertical; background: #fff; }
+  #sortie { height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sombre); color: #f3eefa; }
+  #reponses { height: 80px; background: #fff; }
+  .aide { color: #5f5770; font-size: .92rem; margin: 6px 0 0; }
+  @media (max-width: 800px) { .zones { grid-template-columns: 1fr; } #programme, #sortie { height: 280px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="../assets/logo.png" alt="">
+  <strong>Easy Language</strong>
+  <a href="../">Accueil</a>
+  <a href="https://github.com/abiyeenzo/easy-language/blob/main/GUIDE_UTILISATEUR.md">Guide</a>
+</header>
+<main>
+  <h1>Essayez, sans rien installer</h1>
+  <p class="aide">Votre programme s'exécute dans votre navigateur. Rien n'est envoyé.</p>
+  <div class="outils">
+    <button id="lancer">Lancer</button>
+    <button id="arreter" disabled>Arrêter</button>
+    <label for="exemple" style="margin:0">Exemple :</label>
+    <select id="exemple"></select>
+  </div>
+  <div class="zones">
+    <div>
+      <label for="programme">Votre programme</label>
+      <textarea id="programme" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p class="aide">Raccourci : Ctrl + Entrée pour lancer.</p>
+    </div>
+    <div>
+      <div class="titre">Résultat</div>
+      <pre id="sortie" role="log" aria-live="polite" tabindex="0"></pre>
+    </div>
+  </div>
+  <label for="reponses" style="margin-top:16px">Réponses à « demande »</label>
+  <textarea id="reponses" spellcheck="false"></textarea>
+  <p class="aide">Si votre programme pose des questions, écrivez les réponses ici à l'avance, une par ligne.</p>
+</main>
+<script>
+const EXEMPLES = {
+  'Bonjour': { programme: 'affiche "Bonjour !"\nsoit prenom = "Awa"\naffiche f"Enchanté, {prenom}"\n' },
+  'Poser une question': { programme: 'demande(nom, "Votre nom : ")\ndemande(age, "Votre âge : ")\naffiche ""\nsi age >= 18 alors:\n    affiche nom "est majeur"\nsinon:\n    affiche nom "est mineur"\n', reponses: 'Awa\n20' },
+  'Répéter': { programme: 'pour i de 1 jusqua 10 alors:\n    affiche i "x 7 =" i * 7\n' },
+  'Une liste': { programme: 'soit courses = ["riz", "huile", "sel"]\najoute(courses, "sucre")\npour chaque produit dans trier(courses) alors:\n    affiche "- " + produit\n' },
+  'Une fonction': { programme: 'importe math\n\nfonction cercle(rayon):\n    retourne math.PI * rayon * rayon\n\naffiche "Surface :" cercle(3)\n' },
+  'Une erreur': { programme: 'soit compteur = 1\naffiche conteur\n' },
+};
+const LIMITE = 200000;
+const $ = (id) => document.getElementById(id);
+let travailleur = null, affiches = 0;
+
+function ecrire(texte) {
+  if (affiches >= LIMITE) return;
+  affiches += texte.length;
+  $('sortie').append(texte);
+  if (affiches >= LIMITE) { terminer(); $('sortie').append('\n(Arrêté : trop de résultats.)'); }
+  $('sortie').scrollTop = $('sortie').scrollHeight;
+}
+function terminer() {
+  travailleur?.terminate();
+  travailleur = null;
+  $('lancer').disabled = false;
+  $('arreter').disabled = true;
+}
+function lancer() {
+  if (travailleur) return;
+  affiches = 0;
+  $('sortie').textContent = '';
+  $('lancer').disabled = true;
+  $('arreter').disabled = false;
+  travailleur = new Worker('executeur.js');
+  travailleur.onmessage = ({ data }) => (data.fin ? terminer() : ecrire(data.texte));
+  travailleur.onerror = () => { ecrire("Impossible de charger Easy Language. Rechargez la page."); terminer(); };
+  travailleur.postMessage({ programme: $('programme').value, reponses: $('reponses').value });
+}
+function charger(nom) {
+  $('programme').value = EXEMPLES[nom].programme;
+  $('reponses').value = EXEMPLES[nom].reponses ?? '';
+  $('sortie').textContent = '';
+}
+for (const nom in EXEMPLES) $('exemple').add(new Option(nom));
+$('exemple').onchange = (e) => { terminer(); charger(e.target.value); };
+$('lancer').onclick = lancer;
+$('arreter').onclick = () => { terminer(); $('sortie').append('\n(Arrêté.)'); };
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); lancer(); }
+});
+charger('Bonjour');
+</script>
+</body>
+</html>

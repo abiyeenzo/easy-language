@@ -18,6 +18,7 @@ délimités par indentation (comme en Python), après un `:`.
 cd c
 make linux     # easylang, easy_debogueur (pour developper/tester ici)
 make windows   # + easy_editeur.exe, via cross-compilation mingw-w64
+make navigateur  # site/essayer, avec Emscripten (emcc dans le PATH)
 ```
 
 Voir [`packaging/README.md`](packaging/README.md) pour la CI et le detail
@@ -33,15 +34,19 @@ make tests
 Suite de tests maison (`c/tests/`, aucune dependance externe) : pilote le
 binaire `easylang`/`easy_debogueur` compile comme boite noire (le
 plus simple pour couvrir aussi les cas d'erreur, qui font `exit(1)`).
-192 verifications : variables, boucles, fonctions, fermetures, listes,
-erreurs, entree standard, debogueur, bibliotheque standard
-(math/os/reseau/gui/texte/temps, y compris un aller-retour TCP reel
-contre un serveur d'echo lance par le test lui-meme).
+343 verifications : variables, boucles, fonctions, fermetures, listes,
+dictionnaires, erreurs, entree standard, console, debogueur, bibliotheque
+standard (y compris un aller-retour TCP et un petit site reels).
+
+`tests/verifier_guide.sh`, lance par `make tests`, execute en plus chaque
+exemple de `GUIDE_UTILISATEUR.md` et le compare au resultat annonce. Il faut
+`curl` pour les tests du module `web`.
 
 ## Utilisation
 
 ```
 c/easylang exemples/bonjour.elg
+c/easylang --console           # console interactive
 c/easylang --version
 c/easylang --aide              # usage, ou lancé sans argument
 c/easylang --aide modules      # modules de la bibliotheque standard disponibles
@@ -101,6 +106,21 @@ Les trois `.exe` embarquent le logo du langage (`packaging/icone.ico`,
 compilé via `c/ressources.rc`). Le script `packaging/associer_fichiers.ps1`
 (ou son wrapper `.bat`, à double-cliquer) associe l'extension `.elg` à ce
 logo et à l'éditeur pour l'utilisateur courant, sans droit administrateur.
+
+## Module web
+
+`web.lire(adresse)` passe par `curl` (present d'origine sur Windows 10 et
+suivants), ce qui donne HTTPS sans dependance a compiler. `web.servir(port
+page)` ecoute uniquement sur `127.0.0.1`, traite une visite a la fois et
+limite les demandes a 1 Mo : c'est un outil d'apprentissage et d'usage
+local, pas un serveur a exposer sur internet. Exemples dans `exemples/web`.
+
+## Version navigateur
+
+`site/essayer` execute l'interpreteur compile en WebAssembly dans un Web
+Worker. `easylang.js` et `easylang.wasm` sont versionnes : relancer `make
+navigateur` apres un changement de l'interpreteur ou de `bibliotheque/`.
+Modules sans effet dans le navigateur : `web`, `reseau`, fenetres de `gui`.
 
 ## Site
 
@@ -195,12 +215,35 @@ virgule) : passez par une variable d'abord.
 - Texte : `"bonjour"`
 - Booléens : `vrai`, `faux`
 - Rien : `rien`
+- Dictionnaires : `{"a": 1, "b": 2}`
+- Texte à trous : `f"Bonjour {nom}"`
 - Listes : `[1, 2, 3]` (la virgule est optionnelle : `[1 2 3]` marche aussi)
 - Arithmétique : `+ - * / %` (le `+` concatène aussi textes et listes)
 - Comparaison : `== != < > <= >=`
 - Logique : `et`, `ou`, `non`
 - Fonctions natives : `longueur(x)`, `nombre(x)`, `entier(x)`, `texte(x)`,
-  `ajoute(liste valeur)`, `retire(liste index)`, `contient(liste valeur)`
+  `ajoute(liste valeur)`, `retire(liste index)`, `contient(liste valeur)`,
+  `cles(dico)`, `valeurs(dico)`, `obtenir(dico cle defaut)`, `trier(liste)`,
+  `type(x)`, `leve(message)`, `arguments()`
+
+### Dictionnaires
+
+```
+soit ages = {"Awa": 20, "Paul": 31}
+ages["Zoé"] = 12
+affiche obtenir(ages "Marc" "inconnu")
+pour chaque nom dans ages alors:
+    affiche nom ages[nom]
+```
+
+### Erreurs
+
+```
+essaie:
+    affiche 1 / 0
+attrape e:
+    affiche "Raté :" e
+```
 
 ### Modules
 
@@ -238,6 +281,7 @@ importe reseau
 importe gui
 importe texte
 importe temps
+importe web
 
 affiche math.racine(2)
 affiche os.fichier_existe("notes.txt")
@@ -256,11 +300,12 @@ bibliothèque standard donne une erreur claire listant les modules
 disponibles ; la liste est aussi accessible via `easylang --aide
 modules` (voir [Utilisation](#utilisation)).
 
-Ce mécanisme est réservé aux six modules ci-dessous. Pour importer votre
+Ce mécanisme est réservé aux modules ci-dessous. Pour importer votre
 propre fichier `.elg` (les vôtres, ou ceux de quelqu'un d'autre), la
 syntaxe historique par chemin continue de fonctionner exactement comme
 avant (voir [Modules](#modules) plus haut) : `importe "chemin.elg"`.
 
+- **`web`** : `lire`, `servir`, `echapper` (voir [Module web](#module-web)).
 - **`math`** : `racine`, `puissance`, `sin`, `cos`, `tan`, `abs`,
   `plancher`, `plafond`, `arrondi`, `log`, `exp`, `alea`, `alea_entier`,
   `min`, `max`, constantes `PI` et `E`.

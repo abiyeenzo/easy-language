@@ -9,6 +9,7 @@ const EntreeBibliotheque BIBLIOTHEQUE_INDEX[] = {
     {"gui", "Interface graphique (Windows uniquement) : boites de dialogue (message, question) et vraies fenetres/composants (creer, bouton, etiquette, champ_texte, sur_clic, executer)."},
     {"texte", "Manipulation de chaines : decouper, joindre, remplacer, majuscules/minuscules, rogner, commence_par/finit_par, sous_texte, inverse, position, contient_texte."},
     {"temps", "Date et heure : maintenant, annee/mois/jour/heure/minute/seconde, jour_semaine, formater (codes strftime)."},
+    {"web", "Lire une page web et creer un petit site : lire, servir, echapper."},
 };
 
 const int BIBLIOTHEQUE_INDEX_COMPTE = sizeof(BIBLIOTHEQUE_INDEX) / sizeof(BIBLIOTHEQUE_INDEX[0]);

@@ -2,6 +2,30 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [1.1.0] - 2026-12-29
+
+### Ajoute
+- Dictionnaires : `{"a": 1}`, `cles`, `valeurs`, `obtenir`.
+- Gestion des erreurs : `essaie` / `attrape`, et `leve(message)`.
+- Texte a trous : `f"Bonjour {nom}"`.
+- Affectations `+= -= *= /= %=`, `trier`, `type`, `arguments()`.
+- Console interactive : `easylang --console`.
+- Module `web` : `lire` (HTTP et HTTPS), `servir` (petit site local) et
+  `echapper`.
+- Version navigateur, pour essayer le langage sans rien installer
+  (`site/essayer`, `make navigateur`).
+- Suggestions sur les fautes de frappe ("vouliez-vous dire ... ?"), ligne
+  fautive recopiee et liste des appels en cours.
+
+### Modifie
+- Ramasse-miettes : la memoire est rendue pendant l'execution.
+- Un calcul entier qui depasse 64 bits donne une erreur, plus un faux resultat.
+- Textes geres en UTF-8 : `longueur("été")` vaut 3, accents
+  compris.
+- `demande` garde en texte les saisies comme `0612345678`.
+- Guide de l'utilisateur reecrit pour les debutants ; chacun de ses exemples
+  est execute par `make tests`.
+
 ## [1.0.9] - 2026-09-25
 
 ### Corrige

@@ -16,12 +16,24 @@ void interpreteur_definir_hook(HookInstruction hook);
    debogueur_main.c le derivent du fichier passe en argument). */
 void interpreteur_definir_dossier(const char *dossier);
 
+/* A appeler une fois, avant toute analyse. Renvoie la portee globale. */
+Environnement *interpreteur_initialiser(void);
+
+/* Ce que renvoie arguments() dans le script. */
+void interpreteur_definir_arguments(int nb, char **arguments);
+
 void interpreteur_executer(Noeud *programme, Environnement *globales);
 
-/* Affiche "Erreur ligne N: msg" sur stderr et quitte (exit 1), comme
-   toutes les erreurs d'execution du langage. Exposee aux modules de
-   natifs (natifs_*.c) pour rester coherente avec les erreurs du coeur. */
-void interpreteur_erreur(int ligne, const char *msg);
+/* Execute une saisie de la console et affiche la valeur des expressions.
+   Une erreur est affichee sans quitter ; renvoie 0 dans ce cas. 'texte'
+   doit rester valide : les fonctions definies y font reference. */
+int interpreteur_executer_interactif(const char *texte, Environnement *globales);
+
+/* Voir erreur_lever : ne revient jamais. */
+_Noreturn void interpreteur_erreur(int ligne, const char *msg);
+
+/* Conversion verifiee : erreur si la valeur ne tient pas sur 64 bits. */
+int64_t interpreteur_reel_vers_entier(double d, int ligne);
 
 /* Appelle une Valeur de type V_FONCTION avec les arguments donnes, comme
    le ferait un appel normal dans le script. Exposee pour les natifs qui

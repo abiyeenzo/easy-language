@@ -1,0 +1,13 @@
+# Un petit site avec deux pages. Lancez-le, puis ouvrez
+# http://localhost:8080 dans votre navigateur.
+
+importe web
+
+fonction page(visite):
+    si visite["chemin"] == "/" alors:
+        retourne "<h1>Bienvenue !</h1><form action='/bonjour'>Votre nom : <input name='nom'><button>Envoyer</button></form>"
+    si visite["chemin"] == "/bonjour" alors:
+        soit nom = web.echapper(obtenir(visite["parametres"] "nom" "inconnu"))
+        retourne f"<h1>Bonjour {nom} !</h1><a href='/'>Retour</a>"
+
+web.servir(8080 page)

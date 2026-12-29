@@ -402,6 +402,7 @@
 <nav>
   <div class="colonne">
     <div class="marque"><img src="assets/logo.png" alt=""> Easy Language</div>
+    <a class="lien" href="essayer/">Essayer</a>
     <a class="lien" href="#fonctionnalites">Fonctionnalites</a>
     <a class="lien" href="#documentation">Documentation</a>
     <a class="lien" href="#journal">Journal</a>
@@ -424,6 +425,7 @@
     <p class="tagline">Un langage de programmation interprete, avec des mots-cles en francais. Coeur ecrit en C pur, editeur graphique et debogueur inclus, aucune dependance a installer sous Windows.</p>
     <div class="heros-boutons">
       <a class="bouton-principal" href="#telecharger">Telecharger pour Windows</a>
+      <a class="bouton-secondaire" href="essayer/">Essayer en ligne</a>
       <a class="bouton-secondaire" href="#documentation">Voir la documentation</a>
     </div>
   </div>
@@ -583,7 +585,7 @@ ajoute(fruits, <span class="str">"kiwi"</span>)
 
 <span class="kw">affiche</span> math.racine(2)
 <span class="kw">affiche</span> os.fichier_existe(<span class="str">"notes.txt"</span>)</code></pre>
-  <p><code>importe &lt;nom&gt;</code> (sans guillemets) resout un module de la bibliotheque standard, ou qu'il se trouve le script (a la difference de <code>importe "chemin.elg"</code>, reserve a vos propres fichiers). Liste aussi disponible via <code>easylang --aide modules</code>. Equivalent reduit des modules Python <code>math</code>, <code>os</code> et <code>socket</code>, plus des boites de dialogue simples : <code>math</code> (racine, puissance, sin/cos/tan, abs, plancher/plafond/arrondi, log/exp, alea, min/max, PI, E), <code>os</code> (fichier_existe, lire_fichier, ecrire_fichier, ajouter_fichier, supprimer_fichier, repertoire_courant, variable_environnement, horodatage, dormir), <code>reseau</code> (client TCP : connecter/envoyer/recevoir/fermer), <code>gui</code> (message/question : vraies boites Win32 sous Windows, repli console ailleurs), <code>texte</code> (decouper, joindre, remplacer, majuscules/minuscules, rogner, commence_par/finit_par, sous_texte, inverse, position, contient_texte), <code>temps</code> (maintenant, annee/mois/jour/heure/minute/seconde, jour_semaine, formater avec les codes strftime standards).</p>
+  <p><code>importe &lt;nom&gt;</code> (sans guillemets) resout un module de la bibliotheque standard, ou qu'il se trouve le script (a la difference de <code>importe "chemin.elg"</code>, reserve a vos propres fichiers). Liste aussi disponible via <code>easylang --aide modules</code>. Equivalent reduit des modules Python <code>math</code>, <code>os</code> et <code>socket</code>, plus des boites de dialogue simples : <code>math</code> (racine, puissance, sin/cos/tan, abs, plancher/plafond/arrondi, log/exp, alea, min/max, PI, E), <code>os</code> (fichier_existe, lire_fichier, ecrire_fichier, ajouter_fichier, supprimer_fichier, repertoire_courant, variable_environnement, horodatage, dormir), <code>reseau</code> (client TCP : connecter/envoyer/recevoir/fermer), <code>gui</code> (message/question : vraies boites Win32 sous Windows, repli console ailleurs), <code>texte</code> (decouper, joindre, remplacer, majuscules/minuscules, rogner, commence_par/finit_par, sous_texte, inverse, position, contient_texte), <code>temps</code> (maintenant, annee/mois/jour/heure/minute/seconde, jour_semaine, formater avec les codes strftime standards), <code>web</code> (lire une page, servir un petit site local, echapper).</p>
   </details>
 
   <details>
@@ -635,6 +637,13 @@ ajoute(fruits, <span class="str">"kiwi"</span>)
   </div>
 
   <div class="journal">
+    <div class="version">
+      <div class="version-entete">
+        <span class="version-numero">v1.1.0</span>
+        <span class="version-date">29 decembre 2026</span>
+      </div>
+      <p>Dictionnaires, gestion des erreurs avec <code>essaie</code> / <code>attrape</code>, texte a trous <code>f"..."</code>, console interactive et module <code>web</code> (lire une page, creer un petit site). Le langage s'essaie maintenant <a href="essayer/">dans le navigateur</a>. Memoire rendue pendant l'execution, accents geres partout, messages d'erreur plus clairs. Guide reecrit pour les debutants. 343 tests au total.</p>
+    </div>
     <div class="version">
       <div class="version-entete">
         <span class="version-numero">v1.0.9</span>

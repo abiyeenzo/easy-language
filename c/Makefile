@@ -2,19 +2,22 @@ CC = gcc
 CFLAGS = -O2 -Wall -Wextra -std=gnu11
 LDFLAGS = -lm
 
-SRC_COMMUNS = lexer.c analyseur.c valeur.c environnement.c interpreteur.c util.c \
+SRC_COMMUNS = lexer.c analyseur.c valeur.c memoire.c environnement.c symbole.c utf8.c \
+              erreur.c interpreteur.c util.c \
               natifs_math.c natifs_os.c natifs_reseau.c natifs_gui.c \
-              natifs_texte.c natifs_temps.c bibliotheque_index.c
+              natifs_texte.c natifs_temps.c natifs_web.c bibliotheque_index.c
 
 WINCC = x86_64-w64-mingw32-gcc
 WINDRES = x86_64-w64-mingw32-windres
 
-# natifs_reseau.c (Winsock) et natifs_gui.c (MessageBoxW) ont besoin de ces
+# natifs_reseau.c (Winsock), natifs_gui.c (MessageBoxW) et util.c
+# (CommandLineToArgvW) ont besoin de ces
 # bibliotheques systeme uniquement sous Windows ; rien de supplementaire
 # n'est requis sous Linux (sockets POSIX et repli console dans la libc).
-WINLIBS = -lws2_32 -luser32
+# --stack : meme taille de pile que celle demandee sous Linux (erreur.c).
+WINLIBS = -lws2_32 -luser32 -lshell32 -Wl,--stack,67108864
 
-.PHONY: all clean windows linux tests
+.PHONY: all clean windows linux navigateur tests
 
 all: linux
 
@@ -51,9 +54,19 @@ easy_debogueur.exe: debogueur_main.c debogueur.c $(SRC_COMMUNS) ressources_debog
 easy_editeur.exe: editeur.c ressources_editeur.o
 	$(WINCC) $(CFLAGS) -municode -mwindows -o $@ editeur.c ressources_editeur.o -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -lwinhttp -lshell32 -ladvapi32
 
+# Version navigateur (site/essayer), avec Emscripten : le resultat est
+# versionne, a regenerer quand l'interpreteur ou la bibliotheque change.
+navigateur: main.c $(SRC_COMMUNS)
+	emcc -O2 -std=gnu11 -o ../site/essayer/easylang.js $^ \
+		-sMODULARIZE -sEXPORT_NAME=EasyLang -sENVIRONMENT=worker,node \
+		-sEXPORTED_RUNTIME_METHODS=FS,callMain -sEXIT_RUNTIME -sINVOKE_RUN=0 \
+		-sALLOW_MEMORY_GROWTH -sSTACK_SIZE=4MB -sSUPPORT_LONGJMP=wasm \
+		--embed-file ../bibliotheque@/bibliotheque
+
 tests: easylang easy_debogueur
-	$(CC) $(CFLAGS) -o tests/executer_tests tests/test_interpreteur.c tests/test_debogueur.c tests/test_natifs.c tests/test_texte_temps.c tests/test_import_systeme.c tests/aide.c
+	$(CC) $(CFLAGS) -o tests/executer_tests tests/test_interpreteur.c tests/test_debogueur.c tests/test_natifs.c tests/test_texte_temps.c tests/test_import_systeme.c tests/test_langage.c tests/aide.c
 	cd tests && ./executer_tests
+	tests/verifier_guide.sh
 
 clean:
 	rm -f easylang easylang.exe easy_debogueur easy_debogueur.exe easy_editeur.exe *.o

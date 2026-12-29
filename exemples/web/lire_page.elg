@@ -1,0 +1,9 @@
+# Lit une page sur internet et affiche son titre.
+
+importe web
+importe texte
+
+soit contenu = web.lire("https://example.com")
+soit debut = texte.position(contenu "<title>") + longueur("<title>")
+soit fin = texte.position(contenu "</title>")
+affiche "Titre de la page :" texte.sous_texte(contenu debut fin)

@@ -9,46 +9,46 @@ soit PI = 3.14159265358979323846
 soit E = 2.71828182845904523536
 
 fonction racine(x):
-    retourne racine(x)
+    retourne natif.racine(x)
 
 fonction puissance(x y):
-    retourne puissance(x y)
+    retourne natif.puissance(x y)
 
 fonction sin(x):
-    retourne sin(x)
+    retourne natif.sin(x)
 
 fonction cos(x):
-    retourne cos(x)
+    retourne natif.cos(x)
 
 fonction tan(x):
-    retourne tan(x)
+    retourne natif.tan(x)
 
 fonction abs(x):
-    retourne abs(x)
+    retourne natif.abs(x)
 
 fonction plancher(x):
-    retourne plancher(x)
+    retourne natif.plancher(x)
 
 fonction plafond(x):
-    retourne plafond(x)
+    retourne natif.plafond(x)
 
 fonction arrondi(x):
-    retourne arrondi(x)
+    retourne natif.arrondi(x)
 
 fonction log(x):
-    retourne log(x)
+    retourne natif.log(x)
 
 fonction exp(x):
-    retourne exp(x)
+    retourne natif.exp(x)
 
 fonction alea():
-    retourne alea()
+    retourne natif.alea()
 
 fonction alea_entier(a b):
-    retourne alea_entier(a b)
+    retourne natif.alea_entier(a b)
 
 fonction min(a b):
-    retourne min(a b)
+    retourne natif.min(a b)
 
 fonction max(a b):
-    retourne max(a b)
+    retourne natif.max(a b)

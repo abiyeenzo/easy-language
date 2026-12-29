@@ -23,6 +23,11 @@ typedef int DescripteurSocket;
 
 #include "interpreteur.h"
 
+/* Ecrire sur une connexion fermee doit renvoyer -1, pas tuer le programme. */
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
+
 static int winsock_pret = 0;
 
 static void assurer_winsock(void) {
@@ -77,6 +82,10 @@ Valeur natifs_reseau_appeler(const char *nom, Valeur *args, int nb_args, int lig
         freeaddrinfo(resultats);
 
         if (sock == SOCKET_INVALIDE) return valeur_entier(-1);
+#ifdef SO_NOSIGPIPE
+        int actif = 1;
+        setsockopt(sock, SOL_SOCKET, SO_NOSIGPIPE, &actif, sizeof(actif));
+#endif
         return valeur_entier((int64_t)sock);
     }
 
@@ -85,7 +94,7 @@ Valeur natifs_reseau_appeler(const char *nom, Valeur *args, int nb_args, int lig
         if (!valeur_est_nombre(args[0])) interpreteur_erreur(ligne, "reseau_envoyer() attend un socket (entier)");
         char *contenu = valeur_formater(args[1]);
         DescripteurSocket sock = (DescripteurSocket)(int64_t)valeur_comme_reel(args[0]);
-        long envoye = send(sock, contenu, (int)strlen(contenu), 0);
+        long envoye = send(sock, contenu, (int)strlen(contenu), MSG_NOSIGNAL);
         free(contenu);
         return valeur_entier(envoye);
     }
