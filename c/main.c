@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "conseil.h"
 #include "analyseur.h"
 #include "bibliotheque_index.h"
 #include "erreur.h"
@@ -22,8 +23,9 @@ static void afficher_aide(const char *programme) {
     printf("  %s <fichier.elg> [...]  execute un script (la suite va dans arguments())\n", programme);
     printf("  %s --protege <fichier>  sans acces aux fichiers ni a Internet\n", programme);
     printf("  %s construire <fichier> [sortie] [--protege]\n", programme);
-    printf("  %s installer [module]      ajoute un module dans modules/\n", programme);
     printf("                          cree un programme a partager\n");
+    printf("  %s installer [module]      ajoute un module dans modules/\n", programme);
+    printf("  %s verifier <fichier>   cherche les fautes sans rien executer\n", programme);
     printf("  %s --console            console interactive\n", programme);
     printf("  %s --version, -v        affiche la version\n", programme);
     printf("  %s --aide, -h, --help   affiche cette aide\n", programme);
@@ -141,6 +143,39 @@ static int construire(int argc, char **argv) {
     return 0;
 }
 
+static void dire_faute(int ligne, const char *message, const char *conseil) {
+    printf("Ligne %d : %s\n", ligne, message);
+    if (conseil) printf("    Essayez plutot : %s\n", conseil);
+}
+
+static void dire_faute_editeur(int ligne, const char *message, const char *conseil) {
+    printf("%d\t%s\t%s\n", ligne, message, conseil ? conseil : "");
+}
+
+/* verifier fichier.elg ; "verifier -" sert aux editeurs : programme sur
+   l'entree standard, une faute par ligne (ligne, message, correction). */
+static int verifier(int argc, char **argv) {
+    if (argc != 3) {
+        fprintf(stderr, "Usage: %s verifier programme.elg\n", argv[0]);
+        return 1;
+    }
+    pile_initialiser();
+    if (strcmp(argv[2], "-") != 0) {
+        int fautes = conseil_verifier(lire_fichier(argv[2]), dire_faute);
+        if (!fautes) printf("Aucune faute d'ecriture.\n");
+        return fautes > 0;
+    }
+    size_t n = 0, cap = 65536;
+    char *source = memoire_allouer(cap);
+    for (size_t lu; (lu = fread(source + n, 1, cap - n - 1, stdin)) > 0;) {
+        n += lu;
+        if (cap - n < 2) source = memoire_reallouer(source, cap *= 2);
+        if (cap > (size_t)64 << 20) return 1;
+    }
+    source[n] = '\0';
+    return conseil_verifier(source, dire_faute_editeur) > 0;
+}
+
 int main(int argc, char **argv) {
     util_preparer_console(&argc, &argv);
     if (paquet_charger()) {
@@ -169,6 +204,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (strcmp(argv[1], "construire") == 0) return construire(argc, argv);
+    if (strcmp(argv[1], "verifier") == 0 && argc > 2) return verifier(argc, argv);
     if (strcmp(argv[1], "installer") == 0) return installer(argc, argv);
     int debut = 1;
     if (strcmp(argv[1], "--protege") == 0 && argc > 2) {

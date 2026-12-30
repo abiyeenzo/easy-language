@@ -9,3 +9,4 @@ Output/
 vscode/*.vsix
 
 _site/
+c/tests/test_texte

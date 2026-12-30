@@ -66,6 +66,8 @@ navigateur: main.c $(SRC_COMMUNS)
 tests: easylang easy_debogueur
 	$(CC) $(CFLAGS) -Wno-unused-result -o tests/executer_tests tests/test_interpreteur.c tests/test_debogueur.c tests/test_natifs.c tests/test_texte_temps.c tests/test_import_systeme.c tests/test_langage.c tests/aide.c
 	cd tests && ./executer_tests
+	$(CC) $(CFLAGS) -o tests/test_texte tests/test_texte.c texte.c
+	tests/test_texte
 	tests/verifier_guide.sh
 	tests/verifier_programmes.sh
 

@@ -312,3 +312,47 @@ char *conseil_ligne(const char *ligne, size_t n) {
     en_cours = 0;
     return trouvee ? memoire_dupliquer(l) : NULL;
 }
+
+#define FAUTES_MAX 50
+
+static const char *debut_ligne(const char *s, int ligne) {
+    for (int i = 1; i < ligne && s; i++) {
+        s = strchr(s, '\n');
+        if (s) s++;
+    }
+    return s;
+}
+
+int conseil_verifier(const char *source, void (*dire)(int, const char *, const char *)) {
+    char *copie = memoire_dupliquer(source);
+    int nb = 0, derniere = 0;
+    while (nb < FAUTES_MAX) {
+        Essai essai = {.precedent = g_essai, .message = NULL};
+        g_essai = &essai;
+        if (setjmp(essai.saut) == 0) {
+            analyseur_analyser(lexer_tokeniser(copie));
+            g_essai = essai.precedent;
+            break;
+        }
+        g_essai = essai.precedent;
+        const char *l = debut_ligne(copie, essai.ligne);
+        size_t n = l ? strcspn(l, "\r\n") : 0;
+        char *conseil = l ? conseil_ligne(l, n) : NULL;
+        dire(essai.ligne, essai.message, conseil);
+        free(essai.message);
+        nb++;
+        /* une correction qui ne fait pas avancer l'analyse n'aide plus */
+        if (!conseil || essai.ligne == derniere) { free(conseil); break; }
+        derniere = essai.ligne;
+        size_t avant = (size_t)(l - copie) + strspn(l, " \t"), apres = (size_t)(l - copie) + n, k = strlen(conseil);
+        char *suite = memoire_allouer(avant + k + strlen(copie + apres) + 1);
+        memcpy(suite, copie, avant);
+        memcpy(suite + avant, conseil, k);
+        strcpy(suite + avant + k, copie + apres);
+        free(conseil);
+        free(copie);
+        copie = suite;
+    }
+    free(copie);
+    return nb;
+}
