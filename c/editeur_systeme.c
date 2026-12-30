@@ -368,31 +368,47 @@ static HANDLE g_maj = INVALID_HANDLE_VALUE;
 static wchar_t g_maj_chemin[MAX_PATH];
 static volatile LONG g_maj_prete, g_maj_cherche;
 
+/* Chargee depuis le dossier de Windows : liee au programme, une winhttp.dll
+   posee a cote de l'editeur passerait avant. */
+#define WINHTTP(x) x(WinHttpOpen) x(WinHttpConnect) x(WinHttpOpenRequest) x(WinHttpSendRequest) x(WinHttpReceiveResponse) \
+    x(WinHttpQueryHeaders) x(WinHttpReadData) x(WinHttpCloseHandle)
+#define DECLARER(nom) static __typeof__(&nom) p_##nom;
+WINHTTP(DECLARER)
+
+static BOOL winhttp_charger(void) {
+    HMODULE m = LoadLibraryExW(L"winhttp.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    BOOL ok = m != NULL;
+#define PRENDRE(nom) ok = ok && (p_##nom = (__typeof__(&nom))(void *)GetProcAddress(m, #nom)) != NULL;
+    WINHTTP(PRENDRE)
+    return ok;
+}
+
 /* Lit une page en HTTPS, au plus max octets. NULL si elle manque. */
 static char *telecharger(const wchar_t *site, const wchar_t *page, DWORD max, DWORD *n) {
     DWORD lu = 0, code = 0, k = sizeof(code), place = 0;
     char *r = NULL;
     BOOL ok = FALSE;
     *n = 0;
-    HINTERNET s = WinHttpOpen(L"EasyLanguage", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, NULL, NULL, 0);
-    HINTERNET c = s ? WinHttpConnect(s, site, INTERNET_DEFAULT_HTTPS_PORT, 0) : NULL;
-    HINTERNET q = c ? WinHttpOpenRequest(c, L"GET", page, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : NULL;
-    if (q && WinHttpSendRequest(q, NULL, 0, NULL, 0, 0, 0) && WinHttpReceiveResponse(q, NULL) &&
-        WinHttpQueryHeaders(q, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, &code, &k, NULL) && code == 200) {
+    if (!winhttp_charger()) return NULL;
+    HINTERNET s = p_WinHttpOpen(L"EasyLanguage", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, NULL, NULL, 0);
+    HINTERNET c = s ? p_WinHttpConnect(s, site, INTERNET_DEFAULT_HTTPS_PORT, 0) : NULL;
+    HINTERNET q = c ? p_WinHttpOpenRequest(c, L"GET", page, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : NULL;
+    if (q && p_WinHttpSendRequest(q, NULL, 0, NULL, 0, 0, 0) && p_WinHttpReceiveResponse(q, NULL) &&
+        p_WinHttpQueryHeaders(q, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, &code, &k, NULL) && code == 200) {
         for (;;) {
             if (place - *n < 65536) {
                 char *plus = realloc(r, (place += place + 131072) + 1);
                 if (!plus) break;
                 r = plus;
             }
-            if (!WinHttpReadData(q, r + *n, 65536, &lu)) break;
+            if (!p_WinHttpReadData(q, r + *n, 65536, &lu)) break;
             if (!lu) { ok = TRUE; break; }
             if ((*n += lu) > max) break;
         }
     }
-    if (q) WinHttpCloseHandle(q);
-    if (c) WinHttpCloseHandle(c);
-    if (s) WinHttpCloseHandle(s);
+    if (q) p_WinHttpCloseHandle(q);
+    if (c) p_WinHttpCloseHandle(c);
+    if (s) p_WinHttpCloseHandle(s);
     if (!ok) { free(r); journaliser(L"Mise à jour : pas de réponse de %s (code %lu)", site, (unsigned long)code); return NULL; }
     r[*n] = 0;
     return r;

@@ -91,6 +91,10 @@ jobs:
         shell: pwsh
         run: ./packaging/essai_windows.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Capture "$PWD\editeur.png"
 
+      - name: Poser de fausses bibliotheques a cote de l'editeur
+        shell: pwsh
+        run: ./packaging/essai_bibliotheques.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language"
+
       - name: Essayer l'editeur au clavier
         shell: pwsh
         run: ./packaging/essai_editeur.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Captures "$PWD\captures"

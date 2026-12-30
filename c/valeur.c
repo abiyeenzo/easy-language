@@ -43,7 +43,8 @@ static Valeur texte_court(int c) {
 }
 
 Valeur valeur_texte_ascii(const char *s, size_t octets) {
-    if (octets <= 1) return texte_court(octets ? s[0] : -1);
+    if (octets == 0) return texte_court(-1);
+    if (octets == 1 && (unsigned char)s[0] < 0x80) return texte_court(s[0]); /* un octet invalide compte aussi pour un caractere */
     Texte *t = texte_allouer(octets);
     memcpy(t->donnees, s, octets);
     t->caracteres = (uint32_t)octets;

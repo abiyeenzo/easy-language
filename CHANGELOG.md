@@ -2,6 +2,15 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [Non publie]
+
+### Securite
+- `decouper` pouvait lire et ecrire hors de la memoire prevue quand un morceau
+  se reduisait a un seul octet invalide en UTF-8 (fichier ou page en Latin-1) :
+  morceau perdu, ou arret brutal du programme.
+- L'editeur charge winhttp.dll et dwmapi.dll depuis le dossier de Windows : une
+  copie piegee posee a cote de lui n'est plus prise.
+
 ## [1.2.5] - 2026-12-30
 
 ### Ajoute

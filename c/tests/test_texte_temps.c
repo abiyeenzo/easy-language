@@ -13,6 +13,11 @@ static void test_texte_decouper(void) {
     VERIFIER_EGAL_STR(r.sortie, "[a b  c]\n");
     executer_script_liberer(r);
 
+    /* octet invalide seul entre deux separateurs : lisait hors du tableau */
+    r = X("affiche decouper(\"a,\xfa,b\" \",\")\n");
+    VERIFIER_EGAL_STR(r.sortie, "[a \xfa b]\n");
+    executer_script_liberer(r);
+
     r = X("affiche decouper(\"sans-separateur\" \";\")\n");
     VERIFIER_EGAL_STR(r.sortie, "[sans-separateur]\n");
     executer_script_liberer(r);

@@ -6,7 +6,6 @@
 
 #include <commctrl.h>
 #include <commdlg.h>
-#include <dwmapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <stdio.h>
@@ -2019,10 +2018,16 @@ static void dessiner(HDC ecran) {
 static void teinter(void) {
     dessin_theme(g_sombre);
     BOOL s = g_sombre;
-    if (FAILED(DwmSetWindowAttribute(g_fenetre, 20, &s, sizeof(s)))) DwmSetWindowAttribute(g_fenetre, 19, &s, sizeof(s));
     Couleur c = g_theme[T_BARRE];
     COLORREF barre = RGB(c >> 16 & 255, c >> 8 & 255, c & 255);
-    DwmSetWindowAttribute(g_fenetre, 35, &barre, sizeof(barre)); /* Windows 11 */
+    /* bibliotheque prise dans le dossier de Windows, jamais a cote de l'editeur */
+    HMODULE dwm = LoadLibraryExW(L"dwmapi.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    typedef HRESULT(WINAPI * Attribut)(HWND, DWORD, LPCVOID, DWORD);
+    Attribut attribut = dwm ? (Attribut)(void *)GetProcAddress(dwm, "DwmSetWindowAttribute") : NULL;
+    if (attribut) {
+        if (FAILED(attribut(g_fenetre, 20, &s, sizeof(s)))) attribut(g_fenetre, 19, &s, sizeof(s));
+        attribut(g_fenetre, 35, &barre, sizeof(barre)); /* Windows 11 */
+    }
     /* menus sombres : fonction sans nom de uxtheme, presente depuis Windows 10 1903 */
     HMODULE ux = LoadLibraryExW(L"uxtheme.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     OSVERSIONINFOW v = {.dwOSVersionInfoSize = sizeof(v)};
