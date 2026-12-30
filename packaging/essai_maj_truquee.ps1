@@ -40,6 +40,8 @@ $racine = $null
 try {
     Copy-Item -Force $Ancien $exe
     Remove-Item $recu -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force (Split-Path $recu) | Out-Null
+    Stop-Service W3SVC, WAS -Force -ErrorAction SilentlyContinue # port 80
     $serveur = Start-Process python -ArgumentList "`"$PSScriptRoot\faux_github.py`"", "$t\cert.pem", "$t\cle.pem", $t -PassThru -RedirectStandardOutput "$t\pret.txt" -RedirectStandardError "$t\erreurs.txt" -NoNewWindow
     for ($i = 0; $i -lt 60 -and -not (Get-Content "$t\pret.txt" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
     Add-Content $hosts "`r`n127.0.0.1 github.com"
@@ -52,8 +54,11 @@ try {
     # Desormais Windows croit le faux site : seules les verifications de l'editeur restent.
     $racine = Import-Certificate "$t\cert.pem" -CertStoreLocation Cert:\LocalMachine\Root
 
+    $page = try { (Invoke-WebRequest 'https://github.com/abiyeenzo/easy-language/releases/latest/download/maj.json').Content } catch { "$_" }
+    Write-Host "faux site : $page"
     $dit = Chercher 'temoin'
     Verifier 'temoin : le faux site est bien lu, fichier conforme accepte' ($dit -match 'prête' -and (Test-Path $recu))
+    if ($echecs) { Write-Host $dit; Get-Content "$t\pret.txt", "$t\erreurs.txt", "$t\visites.txt" -ErrorAction SilentlyContinue | Write-Host; throw 'essai sans valeur : le temoin a echoue' }
     $change = $true
     try { [IO.File]::WriteAllText($recu, 'change') } catch { $change = $false }
     Verifier 'fichier verifie protege contre un changement' (-not $change)
