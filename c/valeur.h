@@ -71,6 +71,7 @@ typedef struct {
     Noeud **bloc;
     int nb_instructions;
     Environnement *env_definition;
+    Noeud *noeud;
     const char *nom;
     Source *source;
 } FonctionVal;

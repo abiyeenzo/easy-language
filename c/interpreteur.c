@@ -1,4 +1,5 @@
 #include "interpreteur.h"
+#include "interne.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -26,12 +27,7 @@
 #include "natifs_json.h"
 #include "util.h"
 
-typedef enum { STATUT_NORMAL, STATUT_RETOURNE, STATUT_ARRETE, STATUT_CONTINUE } Statut;
-
-typedef struct {
-    Statut statut;
-    Valeur valeur;
-} Resultat;
+static HookInstruction hook_avant_instruction;
 
 static Resultat executer_bloc(Noeud **instructions, int n, Environnement *env);
 static Valeur evaluer(Noeud *expr, Environnement *env);
@@ -95,7 +91,11 @@ static int module_en_cours_de_chargement(const char *chemin) {
 /* fonctions utilisateur                                              */
 
 /* Les arguments doivent etre sur la pile des racines, ou deja atteignables. */
-static Valeur appeler_fonction(FonctionVal *f, const Valeur *args, int nb_args, int ligne) {
+static int pour_machine(void) { return !hook_avant_instruction; }
+
+/* Arguments en g_racines[base], suivis d'aucune valeur encore utile. f doit
+   etre atteignable autrement : ses variables exterieures en dependent. */
+static Valeur appeler_sur_place(FonctionVal *f, int base, int nb_args, int ligne) {
     if (nb_args != f->nb_parametres) {
         erreur_levee_f(ligne, "la fonction '%s' attend %d argument(s), recu %d", f->nom, f->nb_parametres, nb_args);
     }
@@ -103,14 +103,31 @@ static Valeur appeler_fonction(FonctionVal *f, const Valeur *args, int nb_args, 
     Appel appel = { f->nom, ligne, g_source, g_appels };
     g_appels = &appel;
     g_source = f->source;
-    Environnement *env_appel = environnement_creer(f->env_definition);
-    for (int i = 0; i < nb_args; i++) environnement_ajouter(env_appel, f->parametres[i], args[i]);
-    Resultat r = executer_bloc(f->bloc, f->nb_instructions, env_appel);
-    environnement_detruire(env_appel);
+    Resultat r;
+    Code *code = pour_machine() ? machine_code_fonction(f->noeud) : NULL;
+    if (code) {
+        r = machine_executer(code, f->env_definition, base, nb_args, ligne);
+    } else {
+        Environnement *env_appel = environnement_creer(f->env_definition);
+        for (int i = 0; i < nb_args; i++) environnement_ajouter(env_appel, f->parametres[i], g_racines[base + i]);
+        r = executer_bloc(f->bloc, f->nb_instructions, env_appel);
+        environnement_detruire(env_appel);
+    }
     g_source = appel.source;
     g_appels = appel.precedent;
-    if (r.statut == STATUT_RETOURNE) return r.valeur;
-    return valeur_rien();
+    return r.statut == STATUT_RETOURNE ? r.valeur : valeur_rien();
+}
+
+static Valeur appeler_fonction(FonctionVal *f, const Valeur *args, int nb_args, int ligne) {
+    int racines = g_nb_racines;
+    Valeur v;
+    v.type = V_FONCTION;
+    v.comme.fonction = f;
+    racine_pousser(v);
+    for (int i = 0; i < nb_args; i++) racine_pousser(args[i]);
+    v = appeler_sur_place(f, racines + 1, nb_args, ligne);
+    g_nb_racines = racines;
+    return v;
 }
 
 /* ------------------------------------------------------------------ */
@@ -135,7 +152,7 @@ static Valeur caractere_a(Valeur texte, int indice) {
     return valeur_texte_n(t->donnees + debut, (size_t)utf8_lire(t->donnees + debut, t->octets - debut, &code));
 }
 
-static void exiger_cle(Valeur cle, int ligne) {
+void exiger_cle(Valeur cle, int ligne) {
     if (!dico_cle_valide(cle)) {
         erreur_levee_f(ligne, "une cle de dictionnaire est un texte, un entier ou un booleen, pas %s", valeur_nom_type(cle));
     }
@@ -431,7 +448,7 @@ static void proposer(const char *nom, const char *candidat, const char **meilleu
     if (d < *score) { *score = d; *meilleur = candidat; }
 }
 
-_Noreturn static void nom_inconnu(const char *debut, const char *nom, Environnement *env, int ligne) {
+_Noreturn void nom_inconnu(const char *debut, const char *nom, Environnement *env, int ligne) {
     const char *meilleur = NULL;
     int score = strlen(nom) <= 3 ? 2 : 3;
     for (Environnement *e = env; e; e = e->parent) {
@@ -468,7 +485,7 @@ static Valeur repeter_texte(Valeur texte, int64_t fois, int ligne) {
     return v;
 }
 
-static Valeur concatener_texte(Valeur g, Valeur d) {
+Valeur concatener_texte(Valeur g, Valeur d) {
     char *lg = g.type == V_TEXTE ? NULL : valeur_formater(g);
     char *ld = d.type == V_TEXTE ? NULL : valeur_formater(d);
     const char *a = lg ? lg : g.comme.texte, *b = ld ? ld : d.comme.texte;
@@ -491,7 +508,7 @@ static int comparer(Valeur g, Valeur d, Operateur op, int ligne) {
     return op == OP_INF ? c < 0 : op == OP_SUP ? c > 0 : op == OP_INF_EGAL ? c <= 0 : c >= 0;
 }
 
-static Valeur appliquer(Operateur op, Valeur g, Valeur d, int ligne) {
+Valeur appliquer(Operateur op, Valeur g, Valeur d, int ligne) {
     int entiers = g.type == V_ENTIER && d.type == V_ENTIER;
     long long r;
     switch (op) {
@@ -555,6 +572,13 @@ static Valeur appliquer(Operateur op, Valeur g, Valeur d, int ligne) {
     erreur_execution(ligne, "operateur binaire inconnu");
 }
 
+Valeur oppose(Valeur v, int ligne) {
+    if (v.type == V_REEL) return valeur_reel(-v.comme.reel);
+    if (v.type != V_ENTIER) erreur_levee_f(ligne, "impossible d'appliquer '-' a cette valeur (%s)", valeur_nom_type(v));
+    if (v.comme.entier == INT64_MIN) debordement(ligne);
+    return valeur_entier(-v.comme.entier);
+}
+
 static Valeur evaluer_binaire(Noeud *n, Environnement *env) {
     pile_verifier(n->ligne);
     Valeur g = evaluer(n->gauche, env);
@@ -582,7 +606,7 @@ static Valeur evaluer_binaire(Noeud *n, Environnement *env) {
     return appliquer(n->operateur, g, d, n->ligne);
 }
 
-static Valeur lire_index(Valeur conteneur, Valeur index, int ligne) {
+Valeur lire_index(Valeur conteneur, Valeur index, int ligne) {
     if (conteneur.type == V_LISTE) {
         return conteneur.comme.liste->elements[indice_reel(index, (size_t)conteneur.comme.liste->compte, ligne)];
     }
@@ -603,6 +627,7 @@ static Valeur lire_index(Valeur conteneur, Valeur index, int ligne) {
 
 static Valeur creer_fonction(Noeud *n, Environnement *env) {
     FonctionVal *f = memoire_objet(O_FONCTION, sizeof(FonctionVal));
+    f->noeud = n;
     f->nom = n->nom;
     f->parametres = n->parametres;
     f->nb_parametres = n->nb_parametres;
@@ -619,37 +644,40 @@ static Valeur creer_fonction(Noeud *n, Environnement *env) {
 
 static Valeur construire_objet(Classe *c, int place, int nb, int ligne);
 
+/* Une fonction du script l'emporte sur un natif du meme nom. Si aucun
+   fichier ne declare ce nom, inutile de la chercher. */
+int appel_cherche_nom(Noeud *n) {
+    return !n->natif_force && (groupe_natif(n->nom) == NATIF_AUCUN || symbole_de(n->nom)->declarations > 0);
+}
+
+int appel_inconnu(Noeud *n) { return groupe_natif(n->nom) == NATIF_AUCUN; }
+
+Valeur appeler_nom(Noeud *n, Valeur *cible, int base, Environnement *env) {
+    if (cible && cible->type == V_FONCTION) {
+        g_racines[base] = *cible;
+        return appeler_sur_place(cible->comme.fonction, base + 1, n->nb_enfants, n->ligne);
+    }
+    if (cible && cible->type == V_CLASSE) {
+        g_racines[base] = *cible;
+        return construire_objet(cible->comme.classe, base, n->nb_enfants, n->ligne);
+    }
+    GroupeNatif groupe = groupe_natif(n->nom);
+    if (groupe != NATIF_AUCUN) return executer_native(groupe, n->nom, g_racines + base + 1, n->nb_enfants, n->ligne);
+    if (cible) erreur_levee_f(n->ligne, "'%.200s' n'est pas une fonction", n->nom);
+    nom_inconnu("fonction inconnue", n->nom, env, n->ligne);
+}
+
 static Valeur evaluer_appel(Noeud *n, Environnement *env) {
     int base = g_nb_racines;
-    racine_pousser(valeur_rien()); /* place de l'objet si on appelle une classe */
+    racine_pousser(valeur_rien()); /* place de la fonction, ou de l'objet cree */
     for (int i = 0; i < n->nb_enfants; i++) racine_pousser(evaluer(n->enfants[i], env));
-    Valeur *args = g_racines + base + 1;
-
-    /* Une fonction du script l'emporte sur un natif du meme nom. Si aucun
-       fichier ne declare ce nom, inutile de la chercher. */
-    GroupeNatif groupe = groupe_natif(n->nom);
-    Valeur resultat;
-    Valeur *cible = NULL;
-    if (!n->natif_force && (groupe == NATIF_AUCUN || symbole_de(n->nom)->declarations > 0)) {
-        cible = environnement_chercher_cache(env, n->nom, &n->cache_niveau, &n->cache_indice);
-    }
-    if (cible && cible->type == V_FONCTION) {
-        resultat = appeler_fonction(cible->comme.fonction, args, n->nb_enfants, n->ligne);
-    } else if (cible && cible->type == V_CLASSE) {
-        g_racines[base] = *cible;
-        resultat = construire_objet(cible->comme.classe, base, n->nb_enfants, n->ligne);
-    } else if (groupe != NATIF_AUCUN) {
-        resultat = executer_native(groupe, n->nom, args, n->nb_enfants, n->ligne);
-    } else if (cible) {
-        erreur_levee_f(n->ligne, "'%.200s' n'est pas une fonction", n->nom);
-    } else {
-        nom_inconnu("fonction inconnue", n->nom, env, n->ligne);
-    }
+    Valeur *cible = appel_cherche_nom(n) ? environnement_chercher_cache(env, n->nom, &n->cache_niveau, &n->cache_indice) : NULL;
+    Valeur resultat = appeler_nom(n, cible, base, env);
     g_nb_racines = base;
     return resultat;
 }
 
-static Valeur membre_de(Valeur cible, Noeud *n) {
+Valeur membre_de(Valeur cible, Noeud *n) {
     if (cible.type == V_OBJET) {
         Valeur *v = membres_chercher(&cible.comme.instance->champs, n->nom);
         if (!v) v = classe_methode(cible.comme.instance->classe, n->nom);
@@ -669,49 +697,65 @@ static Valeur membre_de(Valeur cible, Noeud *n) {
 
 static Valeur lire_membre(Noeud *n, Environnement *env) { return membre_de(evaluer(n->cible, env), n); }
 
-/* args[0] est l'objet, deja sur la pile des racines avec les autres. */
-static Valeur appeler_methode(FonctionVal *f, const Valeur *args, int nb, int ligne) {
-    if (nb != f->nb_parametres) {
-        erreur_levee_f(ligne, "la fonction '%s' attend %d argument(s) en plus de l'objet, recu %d", f->nom, f->nb_parametres - 1, nb - 1);
-    }
-    return appeler_fonction(f, args, nb, ligne);
+static void exiger_arguments_methode(FonctionVal *f, int nb, int ligne) {
+    if (nb == f->nb_parametres) return;
+    erreur_levee_f(ligne, "la fonction '%s' attend %d argument(s) en plus de l'objet, recu %d", f->nom, f->nb_parametres - 1, nb - 1);
 }
 
 /* g_racines[place] est libre et recoit l'objet ; ses arguments le suivent. */
 static Valeur construire_objet(Classe *c, int place, int nb, int ligne) {
     static const char *creer = NULL;
     if (!creer) creer = symbole_interner("creer", 5);
-    Valeur classe = g_racines[place];
-    racine_pousser(classe);
     Valeur o = g_racines[place] = valeur_instance(c);
     Valeur *f = classe_methode(c, creer);
-    if (f) appeler_methode(f->comme.fonction, g_racines + place, nb + 1, ligne);
-    else if (nb > 0) erreur_levee_f(ligne, "la classe %.100s n'a pas de fonction 'creer' : elle n'attend aucun argument", c->nom);
+    if (f) {
+        /* copie des arguments : 'creer' peut remplacer sa variable soi */
+        exiger_arguments_methode(f->comme.fonction, nb + 1, ligne);
+        appeler_fonction(f->comme.fonction, g_racines + place, nb + 1, ligne);
+    } else if (nb > 0) erreur_levee_f(ligne, "la classe %.100s n'a pas de fonction 'creer' : elle n'attend aucun argument", c->nom);
     return o;
+}
+
+void appel_membre_preparer(Noeud *n, int base) {
+    Valeur cible = g_racines[base];
+    g_racines[base + 1] = membre_de(cible, n);
+    int methode = cible.type == V_OBJET && !membres_chercher(&cible.comme.instance->champs, n->nom);
+    g_racines[base + 2] = methode ? cible : valeur_rien();
+}
+
+Valeur appeler_membre_pret(Noeud *n, int base) {
+    Valeur f = g_racines[base + 1];
+    if (f.type == V_CLASSE) {
+        g_racines[base + 2] = f;
+        return construire_objet(f.comme.classe, base + 2, n->nb_enfants, n->ligne);
+    }
+    if (f.type != V_FONCTION) erreur_levee_f(n->ligne, "'%.200s' n'est pas une fonction", n->nom);
+    if (g_racines[base + 2].type != V_OBJET) return appeler_sur_place(f.comme.fonction, base + 3, n->nb_enfants, n->ligne);
+    exiger_arguments_methode(f.comme.fonction, n->nb_enfants + 1, n->ligne);
+    return appeler_sur_place(f.comme.fonction, base + 2, n->nb_enfants + 1, n->ligne);
 }
 
 static Valeur appeler_membre(Noeud *n, Environnement *env) {
     int base = g_nb_racines;
-    Valeur cible = evaluer(n->cible, env);
-    racine_pousser(cible);
-    Valeur f = membre_de(cible, n);
-    racine_pousser(f);
-    int objet = cible.type == V_OBJET && !membres_chercher(&cible.comme.instance->champs, n->nom);
-    if (objet) racine_pousser(cible);
+    racine_pousser(evaluer(n->cible, env));
+    racine_pousser(valeur_rien());
+    racine_pousser(valeur_rien());
+    appel_membre_preparer(n, base);
     for (int i = 0; i < n->nb_enfants; i++) racine_pousser(evaluer(n->enfants[i], env));
-    Valeur r;
-    if (f.type == V_CLASSE) r = construire_objet(f.comme.classe, base + 1, n->nb_enfants, n->ligne);
-    else if (f.type != V_FONCTION) erreur_levee_f(n->ligne, "'%.200s' n'est pas une fonction", n->nom);
-    else if (objet) r = appeler_methode(f.comme.fonction, g_racines + base + 2, n->nb_enfants + 1, n->ligne);
-    else r = appeler_fonction(f.comme.fonction, g_racines + base + 2, n->nb_enfants, n->ligne);
+    Valeur r = appeler_membre_pret(n, base);
     g_nb_racines = base;
     return r;
+}
+
+void ecrire_membre(Valeur cible, Valeur v, Noeud *n) {
+    if (cible.type != V_OBJET) erreur_levee_f(n->ligne, "impossible de changer '%.100s' : ce n'est pas un objet (%s)", n->nom, valeur_nom_type(cible));
+    membres_definir(&cible.comme.instance->champs, n->nom, v);
 }
 
 static void affecter_membre(Noeud *n, Environnement *env) {
     int base = g_nb_racines;
     Valeur cible = evaluer(n->cible, env);
-    if (cible.type != V_OBJET) erreur_levee_f(n->ligne, "impossible de changer '%.100s' : ce n'est pas un objet (%s)", n->nom, valeur_nom_type(cible));
+    if (cible.type != V_OBJET) ecrire_membre(cible, valeur_rien(), n);
     racine_pousser(cible);
     Valeur ancienne = valeur_rien();
     if (n->composee) {
@@ -721,7 +765,7 @@ static void affecter_membre(Noeud *n, Environnement *env) {
     Valeur v = evaluer(n->expression, env);
     if (n->composee) v = appliquer(n->operateur, ancienne, v, n->ligne);
     g_nb_racines = base;
-    membres_definir(&cible.comme.instance->champs, n->nom, v);
+    ecrire_membre(cible, v, n);
 }
 
 static void definir_classe(Noeud *n, Environnement *env) {
@@ -753,10 +797,7 @@ static Valeur evaluer(Noeud *n, Environnement *env) {
         case N_UNAIRE: {
             Valeur v = evaluer(n->expression, env);
             if (n->operateur == OP_NON) return valeur_booleen(!valeur_est_vraie(v));
-            if (v.type == V_REEL) return valeur_reel(-v.comme.reel);
-            if (v.type != V_ENTIER) erreur_levee_f(n->ligne, "impossible d'appliquer '-' a cette valeur (%s)", valeur_nom_type(v));
-            if (v.comme.entier == INT64_MIN) debordement(n->ligne);
-            return valeur_entier(-v.comme.entier);
+            return oppose(v, n->ligne);
         }
 
         case N_BINAIRE: return evaluer_binaire(n, env);
@@ -942,7 +983,6 @@ static void executer_importation(Noeud *n, Environnement *env) {
 /* ------------------------------------------------------------------ */
 /* execution d'instructions                                           */
 
-static HookInstruction hook_avant_instruction = NULL;
 
 void interpreteur_definir_hook(HookInstruction hook) {
     hook_avant_instruction = hook;
@@ -1113,6 +1153,20 @@ static Resultat executer_pour_chaque(Noeud *n, Environnement *env) {
     return r.statut == STATUT_RETOURNE ? r : resultat_normal();
 }
 
+void ecrire_index(Valeur conteneur, Valeur index, Valeur valeur, int ligne) {
+    if (conteneur.type == V_LISTE) {
+        Liste *l = conteneur.comme.liste;
+        l->elements[indice_reel(index, (size_t)l->compte, ligne)] = valeur;
+    } else if (conteneur.type == V_DICO) {
+        exiger_cle(index, ligne);
+        dico_definir(conteneur.comme.dico, index, valeur);
+    } else if (conteneur.type == V_TEXTE) {
+        erreur_execution(ligne, "un texte ne se modifie pas caractere par caractere (voir texte.remplacer)");
+    } else {
+        erreur_levee_f(ligne, "impossible d'indexer cette valeur (%s)", valeur_nom_type(conteneur));
+    }
+}
+
 static void affecter_index(Noeud *n, Environnement *env) {
     int base = g_nb_racines;
     Valeur conteneur = evaluer(n->cible, env);
@@ -1127,18 +1181,7 @@ static void affecter_index(Noeud *n, Environnement *env) {
     Valeur valeur = evaluer(n->expression, env);
     if (n->composee) valeur = appliquer(n->operateur, ancienne, valeur, n->ligne);
     g_nb_racines = base;
-
-    if (conteneur.type == V_LISTE) {
-        Liste *l = conteneur.comme.liste;
-        l->elements[indice_reel(index, (size_t)l->compte, n->ligne)] = valeur;
-    } else if (conteneur.type == V_DICO) {
-        exiger_cle(index, n->ligne);
-        dico_definir(conteneur.comme.dico, index, valeur);
-    } else if (conteneur.type == V_TEXTE) {
-        erreur_execution(n->ligne, "un texte ne se modifie pas caractere par caractere (voir texte.remplacer)");
-    } else {
-        erreur_levee_f(n->ligne, "impossible d'indexer cette valeur (%s)", valeur_nom_type(conteneur));
-    }
+    ecrire_index(conteneur, index, valeur, n->ligne);
 }
 
 /* Garde en texte ce qui perdrait de l'information en devenant un nombre :
@@ -1151,10 +1194,26 @@ static Valeur interpreter_saisie(const char *s) {
     return valeur_texte(s);
 }
 
+void afficher_valeur(Valeur v) {
+    if (v.type == V_TEXTE) {
+        fwrite(v.comme.texte, 1, texte_entete(v.comme.texte)->octets, stdout);
+        return;
+    }
+    char *s = valeur_formater(v);
+    fputs(s, stdout);
+    free(s);
+}
+
+Valeur cles_de(Valeur dico, int ligne) { return appeler_native("cles", &dico, 1, ligne); }
+
 static Resultat executer_instruction(Noeud *n, Environnement *env) {
     memoire_point_sur();
     g_ligne = n->ligne;
     if (hook_avant_instruction) hook_avant_instruction(n, env);
+    else if (n->type == N_TANTQUE || n->type == N_POUR || n->type == N_POUR_CHAQUE) {
+        Code *code = machine_code_boucle(n);
+        if (code) return machine_executer(code, env, g_nb_racines, 0, n->ligne);
+    }
     switch (n->type) {
         case N_DECLARATION:
             environnement_definir(env, n->nom, evaluer(n->expression, env));
@@ -1176,13 +1235,7 @@ static Resultat executer_instruction(Noeud *n, Environnement *env) {
             for (int i = 0; i < n->nb_enfants; i++) {
                 Valeur v = evaluer(n->enfants[i], env);
                 if (i > 0) putchar(' ');
-                if (v.type == V_TEXTE) {
-                    fwrite(v.comme.texte, 1, texte_entete(v.comme.texte)->octets, stdout);
-                } else {
-                    char *s = valeur_formater(v);
-                    fputs(s, stdout);
-                    free(s);
-                }
+                afficher_valeur(v);
             }
             putchar('\n');
             return resultat_normal();

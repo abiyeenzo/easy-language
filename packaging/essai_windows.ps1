@@ -34,6 +34,21 @@ Push-Location $travail
 Copy-Item "$env:SystemRoot\System32\whoami.exe" curl.exe
 Set-Content curl.bat '@echo PIEGE'
 Verifier 'faux curl ignore' (Lancer "importe web`naffiche web.lire(`"https://example.com`")") 'Example Domain'
+
+Verifier 'classe' (Lancer "classe A:`n    fonction creer(soi nom):`n        soi.nom = nom`naffiche A(`"Awa`").nom") '^Awa$'
+Verifier 'json' (Lancer "importe json`naffiche json.ecrire({`"a`": [1, 2.0]})") '^\{"a": \[1, 2\.0\]\}$'
+$base = (Join-Path $travail 'essai.base').Replace('\', '/')
+Verifier 'base' (Lancer "importe base`nsoit b = base.ouvrir(`"$base`")`nbase.ajouter(b, `"t`", {`"n`": 5})`naffiche base.tout(base.ouvrir(`"$base`"), `"t`")") '^\[\{n: 5, id: 1\}\]$'
+
+$jeu = Join-Path $travail 'jeu.elg'
+[IO.File]::WriteAllText($jeu, "importe math`naffiche `"seul`" math.racine(16) arguments()")
+& $easylang construire $jeu | Out-Null
+$seul = Join-Path $travail 'seul'
+New-Item -ItemType Directory -Force $seul | Out-Null
+Move-Item (Join-Path $travail 'jeu.exe') $seul
+Verifier 'programme construit' (& (Join-Path $seul 'jeu.exe') a 2>&1) '^seul 4 \[a\]$'
+[IO.File]::WriteAllText($jeu, "affiche natif.lire_fichier(`"C:/Windows/win.ini`")")
+Verifier 'mode protege' (& $easylang --protege $jeu 2>&1) 'interdit en mode protege'
 Pop-Location
 Verifier 'web.lire, site absent' (Lancer "importe web`naffiche web.lire(`"https://absent.invalid`")") 'site introuvable'
 

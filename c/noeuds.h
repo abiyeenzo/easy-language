@@ -88,6 +88,11 @@ struct Noeud {
     int cache_niveau;
     int cache_indice;
 
+    /* fonction_def et boucles : code compile (voir machine.c), NULL si le
+       bloc n'est pas compilable ; code_essaye evite de recommencer. */
+    struct Code *code;
+    int code_essaye;
+
     /* importation : 1 si "importe nom" (sans chemin, bibliotheque standard
        fournie avec l'executable), 0 si "importe "chemin.elg"" (fichier de
        l'utilisateur, resolu relativement au script). */
