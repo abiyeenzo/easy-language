@@ -1,0 +1,42 @@
+# Easy Language
+
+> Langage de programmation interprété dont les mots-clés sont en français (`si`, `alors`, `tantque`, `affiche`). Gratuit, licence MIT, créé par Abiye Enzo. Fichiers `.elg`. Version {{version}} du {{date}}.
+
+Easy Language s'adresse aux débutants francophones, aux élèves et aux enseignants. L'interpréteur est écrit en C, sans dépendance. Il fonctionne sous Windows et Linux, et dans le navigateur. Il est livré avec un éditeur (Windows), un débogueur pas à pas et une extension VS Code.
+
+## Exemple
+
+```
+soit age = 16
+si age >= 18 alors:
+    affiche "Vous êtes majeur"
+sinon:
+    affiche "Vous êtes mineur"
+```
+
+Les blocs sont délimités par un décalage de 4 espaces, après un `:`. Une variable se crée avec `soit`, puis se modifie sans.
+
+## Modules fournis
+
+math, texte, temps, json, os, base (petite base de données), web (lire une page, petit site local), reseau (client TCP), gui (fenêtres Windows), dessin (formes, images, clavier, souris).
+
+## Vitesse, démarrage compris, sur la même machine Linux
+
+{{mesures}}
+
+Ce sont de petits programmes de mesure : ils ne comparent pas des bibliothèques comme NumPy.
+
+## Limites
+
+Pas de système de paquets central, écosystème bien plus petit que celui de Python. Le module `web` sert à apprendre et aux outils personnels, pas à héberger un site public. Les exécutables Windows ne sont pas signés.
+
+## Pages
+
+- [Accueil et téléchargement]({{url}})
+- [Essayer dans le navigateur]({{url}}essayer/)
+- [Documentation, de zéro]({{url}}documentation/)
+- [Easy Language et Python]({{url}}python/)
+- [Versions]({{url}}versions/)
+- [English summary]({{url}}en/)
+- [Guide complet en texte]({{url}}llms-full.txt)
+- [Code source]({{depot}})

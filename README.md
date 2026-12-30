@@ -127,7 +127,7 @@ Modules sans effet dans le navigateur : `web`, `reseau`, fenetres de `gui`.
 
 ## Site
 
-`site/index.html` est le site de presentation + telechargement (liens
+`python3 site/construire.py` fabrique dans `_site/` le site de presentation + telechargement (liens
 vers `github.com/abiyeenzo/easy-language`). Voir
 `.github/workflows/pages.yml` pour le publier automatiquement via GitHub
 Pages une fois le depot pousse.

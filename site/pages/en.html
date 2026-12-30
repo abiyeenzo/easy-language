@@ -1,0 +1,35 @@
+titre: Easy Language, a programming language in French
+description: Easy Language is a free, open source programming language with French keywords. Windows and Linux, editor and debugger included, runs in the browser.
+court: English
+langue: en
+logiciel: oui
+---
+<div class="texte">
+<h1>A programming language in French</h1>
+<p class="chapeau">Easy Language replaces English keywords with French ones: <code>si</code> for if, <code>alors</code> for then, <code>tantque</code> for while, <code>affiche</code> for print. It is free, open source, and made for French-speaking beginners.</p>
+<elg>
+soit age = 16
+
+si age >= 18 alors:
+    affiche "Vous êtes majeur"
+sinon:
+    affiche "Encore" 18 - age "ans"
+</elg>
+<p>Error messages are in French too, with the line number and a suggestion when a word is misspelt. <a href="{{base}}essayer/">Try it in your browser</a>, with nothing to install.</p>
+<h2 id="telecharger">Download</h2>
+<p>Version {{version}} runs on Windows and Linux. The Windows installer includes the editor and the step-by-step debugger, and needs no administrator rights.</p>
+<p><a class="bouton" href="{{telechargements}}EasyLanguage-installateur.exe">Download for Windows</a></p>
+<p>On Linux, build it with <code>git</code>, <code>gcc</code> and <code>make</code> from <a href="{{depot}}">the source code</a>.</p>
+<h2>Speed</h2>
+<p>The interpreter is written in C with no dependency. Times below include startup and were measured on the same Linux machine. They compare the languages themselves on small programs, not libraries such as NumPy.</p>
+<div class="tableau">{{barres}}</div>
+<h2>Questions</h2>
+<div class="questions">
+<details open><summary>Who made Easy Language?</summary>
+<p>Abiye Enzo, founder of AE Corporation, designed and wrote the language, its Windows editor and its debugger.</p></details>
+<details><summary>What can it do?</summary>
+<p>It has lists, dictionaries, functions, classes, error handling and modules, plus a standard library for maths, text, dates, JSON, files, a small database, web pages, drawing and simple games.</p></details>
+<details><summary>Is it free for schools and companies?</summary>
+<p>Yes. It is released under the MIT licence, works offline, requires no account and collects no data.</p></details>
+</div>
+</div>

@@ -3,31 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Essayer Easy Language</title>
-<meta name="description" content="Écrivez et lancez un programme Easy Language dans votre navigateur, sans rien installer.">
+<title>Essayer Easy Language en ligne, sans rien installer</title>
+<meta name="description" content="Écrivez et lancez un programme Easy Language dans votre navigateur, sans rien installer : exemples prêts à modifier, dessin animé, erreurs expliquées.">
+<link rel="canonical" href="https://abiyeenzo.github.io/easy-language/essayer/">
+<meta name="theme-color" content="#140923">
+<meta property="og:title" content="Essayer Easy Language en ligne">
+<meta property="og:description" content="Écrivez et lancez un programme Easy Language dans votre navigateur, sans rien installer : exemples prêts à modifier, dessin animé, erreurs expliquées.">
+<meta property="og:url" content="https://abiyeenzo.github.io/easy-language/essayer/">
+<meta property="og:image" content="https://abiyeenzo.github.io/easy-language/assets/partage.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="../assets/logo.png">
 <style>
-  :root { --violet: #4a2a7a; --sombre: #241238; --corail: #b9572a; --bordure: #e6e0f0; --fond: #faf8fc; }
+  @font-face { font-family: "Instrument Sans"; src: url(../assets/polices/instrument-sans.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+  @font-face { font-family: "Fira Code"; src: url(../assets/polices/fira-code-regular.woff2) format("woff2"); font-display: swap; }
+  :root { --violet: #5b3193; --sombre: #140923; --corail: #f2a387; --bordure: #b9a3d3; --fond: #f8f5fc; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1c1626; background: var(--fond); }
-  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--bordure); }
+  body { margin: 0; font: 17px/1.5 "Instrument Sans", system-ui, sans-serif; color: #1c1626; background: var(--fond); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; flex-wrap: wrap; color: #fff; background: var(--sombre); }
+  header a { color: #d9c6f2; }
   header img { width: 32px; }
   header strong { flex: 1; }
   a { color: var(--violet); }
   main { max-width: 1200px; margin: 0 auto; padding: 20px; }
   h1 { margin: 0 0 4px; font-size: 1.6rem; color: var(--sombre); }
   .outils { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
-  button, select { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--bordure); background: #fff; cursor: pointer; }
-  #lancer { background: var(--corail); border-color: var(--corail); color: #fff; font-weight: 700; }
+  button, select { font: inherit; padding: 9px 16px; border-radius: 6px; border: 1px solid var(--bordure); background: #fff; cursor: pointer; }
+  #lancer { background: var(--corail); border-color: var(--corail); color: var(--sombre); font-weight: 700; }
   button:disabled { opacity: .45; cursor: default; }
   :focus-visible { outline: 3px solid #b98fe0; outline-offset: 2px; }
   .zones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   label, .titre { display: block; font-weight: 600; margin-bottom: 6px; }
-  textarea, pre { width: 100%; margin: 0; padding: 14px; border: 1px solid var(--bordure); border-radius: 8px; font: 15px/1.55 ui-monospace, Consolas, monospace; tab-size: 4; }
+  textarea, pre { width: 100%; margin: 0; padding: 14px; border: 1px solid var(--bordure); border-radius: 6px; font: 15px/1.55 "Fira Code", ui-monospace, Consolas, monospace; tab-size: 4; }
   #programme { height: 420px; resize: vertical; background: #fff; }
   #sortie { height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sombre); color: #f3eefa; }
   #reponses { height: 80px; background: #fff; }
-  .aide { color: #5f5770; font-size: .92rem; margin: 6px 0 0; }
+  .aide { color: #5a4d6b; font-size: .92rem; margin: 6px 0 0; }
   @media (max-width: 800px) { .zones { grid-template-columns: 1fr; } #programme, #sortie { height: 280px; } }
 </style>
 </head>
@@ -36,7 +46,7 @@
   <img src="../assets/logo.png" alt="">
   <strong>Easy Language</strong>
   <a href="../">Accueil</a>
-  <a href="https://github.com/abiyeenzo/easy-language/blob/main/GUIDE_UTILISATEUR.md">Guide</a>
+  <a href="../documentation/">Documentation</a>
 </header>
 <main>
   <h1>Essayez, sans rien installer</h1>

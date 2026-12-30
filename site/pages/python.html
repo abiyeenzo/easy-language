@@ -1,0 +1,40 @@
+titre: Easy Language et Python : comparaison, syntaxe et vitesse
+description: La même chose écrite en Easy Language et en Python, les temps mesurés sur huit programmes, et lequel choisir pour apprendre à programmer.
+court: Face à Python
+---
+<div class="texte">
+<h1>Easy Language face à Python</h1>
+<p class="chapeau">Easy Language s'écrit en français et devance Python sur nos petits programmes de mesure. Python a des centaines de milliers de bibliothèques. Pour apprendre les bases en français, prenez Easy Language ; pour l'analyse de données ou un métier, visez Python.</p>
+<h2>Les mêmes idées, écrites des deux façons</h2>
+<div class="tableau"><table><thead><tr><th scope="col">Pour</th><th scope="col">Easy Language</th><th scope="col">Python</th></tr></thead><tbody>
+<tr><td>Afficher</td><td><code>affiche "Bonjour"</code></td><td><code>print("Bonjour")</code></td></tr>
+<tr><td>Créer une variable</td><td><code>soit x = 5</code></td><td><code>x = 5</code></td></tr>
+<tr><td>Poser une question</td><td><code>demande(nom, "Nom : ")</code></td><td><code>nom = input("Nom : ")</code></td></tr>
+<tr><td>Décider</td><td><code>si x > 3 alors:</code></td><td><code>if x > 3:</code></td></tr>
+<tr><td>Sinon</td><td><code>sinon:</code></td><td><code>else:</code></td></tr>
+<tr><td>Compter de 1 à 10</td><td><code>pour i de 1 jusqua 10 alors:</code></td><td><code>for i in range(1, 11):</code></td></tr>
+<tr><td>Répéter tant que</td><td><code>tantque x > 0 alors:</code></td><td><code>while x > 0:</code></td></tr>
+<tr><td>Parcourir une liste</td><td><code>pour chaque e dans liste alors:</code></td><td><code>for e in liste:</code></td></tr>
+<tr><td>Créer une fonction</td><td><code>fonction f(a, b):</code></td><td><code>def f(a, b):</code></td></tr>
+<tr><td>Rendre un résultat</td><td><code>retourne a + b</code></td><td><code>return a + b</code></td></tr>
+<tr><td>Prévoir une erreur</td><td><code>essaie:</code> puis <code>attrape e:</code></td><td><code>try:</code> puis <code>except Exception as e:</code></td></tr>
+<tr><td>Créer une classe</td><td><code>classe Chat:</code></td><td><code>class Chat:</code></td></tr>
+<tr><td>Ouvrir un module</td><td><code>importe math</code></td><td><code>import math</code></td></tr>
+</tbody></table></div>
+<p>Dans les deux langages, les blocs sont décalés de 4 espaces après un deux-points. Passer de l'un à l'autre demande surtout d'apprendre de nouveaux mots.</p>
+<h2>La vitesse</h2>
+<p>Temps en secondes, démarrage compris, pour Easy Language {{version}} et Python 3.14 sur la même machine Linux. Le temps le plus court gagne.</p>
+<div class="tableau">{{barres}}</div>
+<p>Easy Language finit en tête sur l'ensemble de nos 55 programmes, avec un écart médian d'environ 2,5 fois. L'écart le plus faible est sur les fonctions de texte, entre 15 et 20 %.</p>
+<p>Ces programmes sont petits et comparent les langages eux-mêmes. Un calcul confié à NumPy, une bibliothèque de Python écrite en C, est une autre histoire. Easy Language peut aussi demander plus de mémoire : 480 Mo contre 350 sur un essai qui crée 1,5 million de listes.</p>
+<h2>Lequel choisir</h2>
+<div class="tableau"><table><thead><tr><th scope="col">Votre besoin</th><th scope="col">Notre conseil</th></tr></thead><tbody>
+<tr><td>Débuter sans parler anglais</td><td>Easy Language</td></tr>
+<tr><td>Enseigner la logique à des élèves francophones</td><td>Easy Language</td></tr>
+<tr><td>Un petit jeu ou un outil personnel</td><td>Les deux conviennent</td></tr>
+<tr><td>Analyse de données, intelligence artificielle</td><td>Python</td></tr>
+<tr><td>Un site web ouvert au public</td><td>Python, avec un cadre comme Django</td></tr>
+<tr><td>Trouver un emploi de développeur</td><td>Python, ou un autre langage répandu</td></tr>
+</tbody></table></div>
+<p><a class="bouton" href="{{base}}essayer/">Essayer Easy Language en ligne</a></p>
+</div>

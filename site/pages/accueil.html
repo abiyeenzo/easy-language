@@ -1,0 +1,142 @@
+titre: Easy Language, le langage de programmation en français
+description: Programmez avec des mots français : si, alors, tantque, affiche. Langage gratuit et libre pour Windows et Linux, avec éditeur, débogueur et essai en ligne.
+classe: accueil
+logiciel: oui
+scripts: lettres.js atelier.js
+---
+<div class="nuit">
+<canvas id="lettres" aria-hidden="true"></canvas>
+<div class="scenes">
+
+<section class="scene" data-phrase="Programmez en français."><div class="cadre">
+<h1 class="phrase">Programmez en français.</h1>
+<div class="suite"><div class="gauche">
+<p>Easy Language est un langage de programmation dont les mots sont français. Il est gratuit, libre, et se lit comme on parle.</p>
+<div class="actions"><a class="bouton" href="{{telechargements}}EasyLanguage-installateur.exe">Télécharger pour Windows</a><a class="bouton calme" href="#atelier">Écrire un programme ici</a></div>
+<p>Version {{version}}, {{date}}. Fonctionne aussi <a href="{{base}}documentation/#1-installer">sous Linux</a>.</p>
+</div></div>
+</div></section>
+
+<section class="scene" data-phrase="Une ligne suffit."><div class="cadre">
+<h2 class="phrase">Une ligne suffit.</h2>
+<div class="suite double"><div class="gauche">
+<p>Pas de point-virgule, pas d'accolade, rien à préparer avant de commencer. Cette ligne est un programme complet.</p>
+</div><elg>
+affiche "Bonjour !"
+</elg></div>
+</div></section>
+
+<section class="scene" data-phrase="Si, alors, sinon."><div class="cadre">
+<h2 class="phrase">Si, alors, sinon.</h2>
+<div class="suite double"><div class="gauche">
+<p>Vous connaissez déjà ces mots. Et quand vous vous trompez, le message est en français, avec le numéro de la ligne et le mot que vous vouliez sans doute écrire.</p>
+</div><elg>
+soit age = 16
+
+si age >= 18 alors:
+    affiche "Vous êtes majeur"
+sinon:
+    affiche "Encore" 18 - age "ans"
+</elg></div>
+</div></section>
+
+<section class="scene" data-phrase="Plus rapide que Python."><div class="cadre">
+<h2 class="phrase">Plus rapide que Python.</h2>
+<div class="suite double"><div class="gauche">
+<p>Sur nos 55 petits programmes de mesure, Easy Language {{version}} termine avant Python 3.14 à chaque fois. <a href="{{base}}python/">Le détail et les limites de la comparaison</a></p>
+</div>{{barres_court}}</div>
+</div></section>
+
+<section class="scene" data-phrase="À vous d'écrire."><div class="cadre">
+<h2 class="phrase">À vous d'écrire.</h2>
+<div class="suite"><div class="gauche">
+<p>Juste en dessous, le vrai langage tourne dans votre navigateur. Modifiez le programme et lancez-le.</p>
+</div></div>
+</div></section>
+
+</div>
+<button id="pause" type="button" hidden data-pause="Arrêter l'animation" data-reprendre="Reprendre l'animation">Arrêter l'animation</button>
+</div>
+
+<section class="bande" id="atelier">
+<h2>Essayez maintenant</h2>
+<p>Changez un nom, ajoutez une ligne, relancez. Votre programme reste dans votre navigateur.</p>
+<div class="atelier">
+<div><label for="programme">Votre programme</label>
+<textarea id="programme" spellcheck="false" autocapitalize="off" autocomplete="off">soit amis = ["Awa", "Paul", "Fatou"]
+ajoute(amis, "Karim")
+
+pour chaque ami dans trier(amis) alors:
+    affiche f"Bonjour {ami} !"
+
+affiche "Vous avez" longueur(amis) "amis"</textarea></div>
+<div><div class="nom">Résultat</div>
+<pre class="sortie" id="sortie" role="log" aria-live="polite" tabindex="0">Appuyez sur Lancer.</pre></div>
+<div class="barre-outils"><button class="bouton" id="lancer" type="button" data-moteur="{{base}}essayer/executeur.js" data-long="Arrêté après 15 secondes. La page « Essayer » n'a pas cette limite." data-echec="Le langage n'a pas pu se charger. Vérifiez votre connexion, puis relancez.">Lancer</button><a href="{{base}}essayer/">Ouvrir la grande page d'essai, avec d'autres exemples</a></div>
+</div>
+</section>
+
+<section class="bande lavande" id="usages">
+<h2>Du premier mot au vrai programme</h2>
+<dl class="usages">
+<div><dt>Dessiner un jeu</dt><dd>Le module <code>dessin</code> ouvre une fenêtre et gère les formes, les images, le clavier et la souris, 60 fois par seconde.
+<elg>
+importe dessin
+
+soit x = 200
+dessin.ouvrir("Mon jeu" 400 300)
+tantque dessin.montrer() alors:
+    si dessin.touche("droite") alors:
+        x += 3
+    dessin.effacer("blanc")
+    dessin.cercle(x 150 20 "rouge")
+</elg></dd></div>
+<div><dt>Garder des informations</dt><dd>Le module <code>base</code> range vos données dans un fichier et les retrouve au prochain lancement. Il résiste à une coupure de courant pendant l'écriture.
+<elg>
+importe base
+
+soit b = base.ouvrir("amis.base")
+base.ajouter(b, "amis", {"nom": "Awa", "age": 20})
+</elg></dd></div>
+<div><dt>Comprendre une erreur</dt><dd>Le débogueur avance ligne par ligne et montre la valeur de chaque variable. Dans l'éditeur Windows, c'est la touche F6.</dd></div>
+<div><dt>Partager son programme</dt><dd>La commande <code>easylang construire jeu.elg</code> crée un fichier autonome. Vos amis l'ouvrent sans installer Easy Language.</dd></div>
+<div><dt>Lancer un programme reçu</dt><dd>Avec <code>--protege</code>, un programme <code>.elg</code> n'a accès ni à vos fichiers ni à Internet.</dd></div>
+</dl>
+</section>
+
+<section class="bande" id="telecharger">
+<h2>Télécharger Easy Language</h2>
+<div class="principal">
+<p>L'installateur Windows contient le langage, l'éditeur et le débogueur. Il s'installe sans droit administrateur et ouvre les fichiers <code>.elg</code> d'un double-clic.</p>
+<a class="bouton" href="{{telechargements}}EasyLanguage-installateur.exe">Télécharger la version {{version}}</a>
+<p>Windows peut afficher un avertissement, car le programme n'est pas signé : choisissez « Informations complémentaires », puis « Exécuter quand même ».</p>
+</div>
+<ul class="fichiers">
+<li><a href="{{telechargements}}EasyLanguage-windows.zip">Version sans installation</a><span>Une archive à extraire, avec les exemples et le guide.</span></li>
+<li><a href="{{base}}documentation/#1-installer">Linux</a><span>Trois commandes à recopier, avec <code>git</code>, <code>gcc</code> et <code>make</code>.</span></li>
+<li><a href="{{telechargements}}easy-language.vsix">Extension VS Code</a><span>Couleurs, suggestions, modèles de code et bouton Lancer.</span></li>
+<li><a href="{{telechargements}}easylang.exe">Interpréteur seul</a><span>Pour la ligne de commande Windows.</span></li>
+<li><a href="{{telechargements}}easy_editeur.exe">Éditeur seul</a><span>Pour Windows.</span></li>
+<li><a href="{{telechargements}}easy_debogueur.exe">Débogueur seul</a><span>Pour la ligne de commande Windows.</span></li>
+</ul>
+</section>
+
+<section class="bande lavande" id="questions">
+<h2>Questions fréquentes</h2>
+<div class="questions">
+<details open><summary>Qu'est-ce qu'Easy Language ?</summary>
+<p>Easy Language est un langage de programmation interprété dont les mots-clés sont en français : <code>si</code>, <code>alors</code>, <code>tantque</code>, <code>fonction</code>, <code>affiche</code>. Il a été créé par Abiye Enzo et ses programmes portent l'extension <code>.elg</code>.</p></details>
+<details><summary>Faut-il savoir programmer pour commencer ?</summary>
+<p>Non. La <a href="{{base}}documentation/">documentation</a> part de zéro et chaque exemple peut être recopié tel quel. On peut aussi commencer dans le navigateur, sans rien installer.</p></details>
+<details><summary>Est-ce gratuit ?</summary>
+<p>Oui, y compris à l'école et au travail. Easy Language est un logiciel libre sous licence MIT : vous pouvez lire son code, le modifier et le redistribuer.</p></details>
+<details><summary>Sur quels appareils fonctionne-t-il ?</summary>
+<p>Sous Windows, avec un installateur, et sous Linux, en le compilant. La page d'essai fonctionne dans un navigateur récent, y compris sur téléphone.</p></details>
+<details><summary>Easy Language est-il plus rapide que Python ?</summary>
+<p>Sur les 55 petits programmes que nous avons mesurés, oui : la version {{version}} termine avant Python 3.14 à chaque fois, avec un écart médian d'environ 2,5 fois. Python garde l'avantage de ses bibliothèques, comme NumPy, qui n'ont pas d'équivalent ici.</p></details>
+<details><summary>Peut-on l'utiliser en classe ?</summary>
+<p>Oui. Il fonctionne sans connexion, s'installe sans droit administrateur, ne demande aucun compte et ne collecte aucune donnée.</p></details>
+<details><summary>Apprendre Easy Language aide-t-il à apprendre Python ensuite ?</summary>
+<p>Les idées sont les mêmes : variables, conditions, boucles, fonctions, listes, dictionnaires et classes, avec des blocs décalés de 4 espaces comme en Python. Le <a href="{{base}}python/">tableau de correspondance</a> montre les deux écritures côte à côte.</p></details>
+</div>
+</section>

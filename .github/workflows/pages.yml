@@ -3,7 +3,7 @@ name: Deployer le site (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ["site/**"]
+    paths: ["site/**", "GUIDE_UTILISATEUR.md", "README.md", "CHANGELOG.md", "c/main.c", ".github/workflows/pages.yml"]
   workflow_dispatch: {}
 
 permissions:
@@ -23,9 +23,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Fabriquer le site
+        run: python3 site/construire.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
