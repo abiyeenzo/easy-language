@@ -1,0 +1,12 @@
+{
+  "Condition": { "prefix": "si", "body": ["si ${1:condition} alors:", "    $0"], "description": "Faire quelque chose si c'est vrai" },
+  "Condition et sinon": { "prefix": "sisinon", "body": ["si ${1:condition} alors:", "    ${2:affiche \"oui\"}", "sinon:", "    ${3:affiche \"non\"}"], "description": "Choisir entre deux actions" },
+  "Boucle pour": { "prefix": "pour", "body": ["pour ${1:i} de ${2:1} jusqua ${3:10} alors:", "    $0"], "description": "Compter" },
+  "Boucle pour chaque": { "prefix": "pourchaque", "body": ["pour chaque ${1:element} dans ${2:liste} alors:", "    $0"], "description": "Parcourir une liste" },
+  "Boucle tantque": { "prefix": "tantque", "body": ["tantque ${1:condition} alors:", "    $0"], "description": "Répéter tant que c'est vrai" },
+  "Fonction": { "prefix": "fonction", "body": ["fonction ${1:nom}(${2:x}):", "    retourne $0"], "description": "Créer une fonction" },
+  "Classe": { "prefix": "classe", "body": ["classe ${1:Nom}:", "    fonction creer(soi ${2:nom}):", "        soi.${2:nom} = ${2:nom}", "    fonction ${3:parler}(soi):", "        affiche soi.${2:nom}"], "description": "Créer une sorte d'objet" },
+  "Essayer": { "prefix": "essaie", "body": ["essaie:", "    $1", "attrape ${2:erreur}:", "    affiche ${2:erreur}"], "description": "Continuer malgré une erreur" },
+  "Question": { "prefix": "demande", "body": "demande(${1:nom}, \"${2:Votre nom : }\")", "description": "Poser une question" },
+  "Jeu": { "prefix": "jeu", "body": ["importe dessin", "", "soit x = 200", "dessin.ouvrir(\"${1:Mon jeu}\" 400 300)", "tantque dessin.montrer() alors:", "    si dessin.touche(\"droite\") alors:", "        x += 3", "    si dessin.touche(\"gauche\") alors:", "        x -= 3", "    dessin.effacer(\"blanc\")", "    dessin.cercle(x 150 20 \"rouge\")"], "description": "Un début de jeu" }
+}

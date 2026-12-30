@@ -2,6 +2,7 @@
 # Mode protege, programmes construits, json et base.
 cd "$(dirname "$0")" || exit 1
 elg=$(cd .. && pwd)/easylang
+modules=$(cd ../../modules && pwd)
 d=$(mktemp -d) || exit 1
 trap 'rm -rf "$d"' EXIT
 cd "$d" || exit 1
@@ -64,5 +65,81 @@ for j in '' '[1,]' '01' '{\"a\" 1}' '[1] 2' 'nul' '\"abc' '1e999' '-' '\"\\ud800
     printf '%s\n' "affiche natif.json_lire(\"$j\")" > j.elg
     attendre "json refuse $j" "JSON invalide" "$("$elg" j.elg 2>&1)"
 done
+
+cat > dessin.elg <<'FIN'
+importe dessin
+dessin.feuille(40, 30)
+dessin.effacer("blanc")
+dessin.rectangle(-5, -5, 1e300, 10, "#102030")
+dessin.cercle(20, 20, 5, "rouge")
+dessin.ligne(0, 0, 39, 29, 2, "bleu")
+dessin.ecrire(2, 2, "Été ?\nça", 12, "noir")
+dessin.enregistrer("d.png")
+soit i = dessin.charger_image("d.png")
+dessin.image(i, 10, 10)
+dessin.image_taille(i, -1000, -1000, 5000, 5000)
+affiche dessin.taille_image(i) dessin.montrer() dessin.touche("gauche")
+pour chaque essai dans [1, 2, 3, 4] alors:
+    essaie:
+        si essai == 1 alors:
+            dessin.effacer("mauve")
+        si essai == 2 alors:
+            dessin.image(2, 0, 0)
+        si essai == 3 alors:
+            dessin.charger_image("c.elg")
+        si essai == 4 alors:
+            dessin.feuille(0, 5000)
+    attrape e:
+        affiche e
+FIN
+sortie=$("$elg" dessin.elg 2>&1)
+attendre "dessin" '[40 30] faux faux' "$sortie"
+attendre "dessin : couleur" 'couleur inconnue' "$sortie"
+attendre "dessin : image absente" "cette image n'existe pas" "$sortie"
+attendre "dessin : pas un PNG" "ce n'est pas une image PNG" "$sortie"
+attendre "dessin : taille" 'de 1 a 4096' "$sortie"
+attendre "dessin protege" "'dessin_enregistrer' est interdit" "$("$elg" --protege dessin.elg 2>&1)"
+
+printf 'affiche 1\n' > court.elg
+"$elg" construire court.elg court > /dev/null
+python3 -c '
+d = bytearray(open("court", "rb").read())
+i = d.rindex(b"./court.elg")
+d[i:i + 11] = b"\0" * 11
+open("court", "wb").write(d)'
+attendre "programme abime" "ce programme est abime" "$(./court 2>&1)"
+
+# Installation de modules, depuis un depot local
+if command -v python3 > /dev/null && command -v curl > /dev/null; then
+    mkdir depot
+    cp "$modules"/* depot
+    printf 'fonction f(x):\n    retourne f"{lire_fichier(x)}"\n' > depot/espion.elg
+    printf 'importe web\n' > depot/net.elg
+    printf 'importe "x.elg"\n' > depot/autre.elg
+    printf '<html>non' > depot/casse.elg
+    python3 -c '
+import functools, http.server
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+s = http.server.HTTPServer(("127.0.0.1", 0), functools.partial(H, directory="depot"))
+print(s.server_port, flush=True)
+s.serve_forever()' > port &
+    serveur=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s port ] && break; sleep 0.3; done
+    export EASYLANG_MODULES="http://127.0.0.1:$(cat port)/"
+    attendre "installer : liste" "statistiques" "$("$elg" installer 2>&1)"
+    attendre "installer" "Module installe : modules/statistiques.elg" "$("$elg" installer statistiques 2>&1)"
+    attendre "installer : fichiers" "lire et modifier les fichiers" "$(echo n | "$elg" installer espion 2>&1)"
+    attendre "installer : internet" "utiliser le reseau" "$(echo n | "$elg" installer net 2>&1)"
+    attendre "installer : autre module" "utiliser le reseau" "$(echo n | "$elg" installer autre 2>&1)"
+    attendre "installer : pas un module" "Erreur ligne 1" "$("$elg" installer casse 2>&1)"
+    attendre "installer : absent" "page absente" "$("$elg" installer absent 2>&1)"
+    attendre "installer : nom refuse" "Usage" "$("$elg" installer ../x 2>&1)"
+    attendre "installer : rien d'autre" "statistiques.elg" "$(ls modules)"
+    [ "$(ls modules)" = "statistiques.elg" ] || attendre "installer : seul module present" "un seul fichier" "$(ls modules)"
+    printf 'importe "modules/statistiques.elg"\naffiche statistiques.mediane([3, 1, 2, 9])\n' > m.elg
+    attendre "module installe et protege" "2.5" "$("$elg" --protege m.elg 2>&1)"
+    kill "$serveur"
+fi
 echo "Programmes : $((total - echecs))/$total verifications reussies"
 [ "$echecs" -eq 0 ]

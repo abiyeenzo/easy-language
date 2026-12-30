@@ -1,0 +1,24 @@
+# Moyenne, mediane et autres calculs sur une liste de nombres.
+
+fonction somme(nombres):
+    soit total = 0
+    pour chaque n dans nombres alors:
+        total += n
+    retourne total
+
+fonction moyenne(nombres):
+    retourne somme(nombres) / longueur(nombres)
+
+fonction mediane(nombres):
+    soit rangee = trier(nombres)
+    soit n = longueur(rangee)
+    si n % 2 == 1 alors:
+        retourne rangee[entier(n / 2)]
+    retourne (rangee[entier(n / 2) - 1] + rangee[entier(n / 2)]) / 2
+
+fonction ecart_type(nombres):
+    soit m = moyenne(nombres)
+    soit total = 0
+    pour chaque n dans nombres alors:
+        total += (n - m) * (n - m)
+    retourne natif.racine(total / longueur(nombres))

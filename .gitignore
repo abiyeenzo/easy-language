@@ -5,3 +5,5 @@ dist/
 *.spec
 Output/
 .pytest_cache/
+
+vscode/*.vsix

@@ -1,0 +1,2 @@
+statistiques   moyenne, mediane, ecart type
+tableau        afficher des lignes alignees en colonnes

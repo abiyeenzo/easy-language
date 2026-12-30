@@ -1,0 +1,517 @@
+{
+ "math": {
+  "aide": "Fonctions mathematiques : racine, puissance, sin/cos/tan, abs, plancher/plafond/arrondi, log/exp, alea, min/max, PI, E.",
+  "fonctions": [
+   {
+    "nom": "racine",
+    "appel": "math.racine(x)",
+    "aide": ""
+   },
+   {
+    "nom": "puissance",
+    "appel": "math.puissance(x y)",
+    "aide": ""
+   },
+   {
+    "nom": "sin",
+    "appel": "math.sin(x)",
+    "aide": ""
+   },
+   {
+    "nom": "cos",
+    "appel": "math.cos(x)",
+    "aide": ""
+   },
+   {
+    "nom": "tan",
+    "appel": "math.tan(x)",
+    "aide": ""
+   },
+   {
+    "nom": "abs",
+    "appel": "math.abs(x)",
+    "aide": ""
+   },
+   {
+    "nom": "plancher",
+    "appel": "math.plancher(x)",
+    "aide": ""
+   },
+   {
+    "nom": "plafond",
+    "appel": "math.plafond(x)",
+    "aide": ""
+   },
+   {
+    "nom": "arrondi",
+    "appel": "math.arrondi(x)",
+    "aide": ""
+   },
+   {
+    "nom": "log",
+    "appel": "math.log(x)",
+    "aide": ""
+   },
+   {
+    "nom": "exp",
+    "appel": "math.exp(x)",
+    "aide": ""
+   },
+   {
+    "nom": "alea",
+    "appel": "math.alea()",
+    "aide": ""
+   },
+   {
+    "nom": "alea_entier",
+    "appel": "math.alea_entier(a b)",
+    "aide": ""
+   },
+   {
+    "nom": "min",
+    "appel": "math.min(a b)",
+    "aide": ""
+   },
+   {
+    "nom": "max",
+    "appel": "math.max(a b)",
+    "aide": ""
+   }
+  ]
+ },
+ "os": {
+  "aide": "Fichiers et systeme : fichier_existe, lire/ecrire/ajouter/supprimer_fichier, repertoire_courant, variable_environnement, horodatage, dormir.",
+  "fonctions": [
+   {
+    "nom": "fichier_existe",
+    "appel": "os.fichier_existe(chemin)",
+    "aide": ""
+   },
+   {
+    "nom": "lire_fichier",
+    "appel": "os.lire_fichier(chemin)",
+    "aide": ""
+   },
+   {
+    "nom": "ecrire_fichier",
+    "appel": "os.ecrire_fichier(chemin contenu)",
+    "aide": ""
+   },
+   {
+    "nom": "ajouter_fichier",
+    "appel": "os.ajouter_fichier(chemin contenu)",
+    "aide": ""
+   },
+   {
+    "nom": "supprimer_fichier",
+    "appel": "os.supprimer_fichier(chemin)",
+    "aide": ""
+   },
+   {
+    "nom": "repertoire_courant",
+    "appel": "os.repertoire_courant()",
+    "aide": ""
+   },
+   {
+    "nom": "variable_environnement",
+    "appel": "os.variable_environnement(nom)",
+    "aide": ""
+   },
+   {
+    "nom": "horodatage",
+    "appel": "os.horodatage()",
+    "aide": ""
+   },
+   {
+    "nom": "dormir",
+    "appel": "os.dormir(secondes)",
+    "aide": ""
+   }
+  ]
+ },
+ "reseau": {
+  "aide": "Client TCP basique : connecter, envoyer, recevoir, fermer.",
+  "fonctions": [
+   {
+    "nom": "connecter",
+    "appel": "reseau.connecter(hote port)",
+    "aide": ""
+   },
+   {
+    "nom": "envoyer",
+    "appel": "reseau.envoyer(socket texte)",
+    "aide": ""
+   },
+   {
+    "nom": "recevoir",
+    "appel": "reseau.recevoir(socket taille_max)",
+    "aide": ""
+   },
+   {
+    "nom": "fermer",
+    "appel": "reseau.fermer(socket)",
+    "aide": ""
+   }
+  ]
+ },
+ "dessin": {
+  "aide": "Dessins et jeux : ouvrir, effacer, rectangle, cercle, ligne, texte, image, montrer, touche, souris, clic.",
+  "fonctions": [
+   {
+    "nom": "ouvrir",
+    "appel": "dessin.ouvrir(titre largeur hauteur)",
+    "aide": ""
+   },
+   {
+    "nom": "feuille",
+    "appel": "dessin.feuille(largeur hauteur)",
+    "aide": "Une feuille sans fenetre, pour fabriquer une image."
+   },
+   {
+    "nom": "montrer",
+    "appel": "dessin.montrer()",
+    "aide": ""
+   },
+   {
+    "nom": "fermer",
+    "appel": "dessin.fermer()",
+    "aide": ""
+   },
+   {
+    "nom": "effacer",
+    "appel": "dessin.effacer(couleur)",
+    "aide": ""
+   },
+   {
+    "nom": "rectangle",
+    "appel": "dessin.rectangle(x y largeur hauteur couleur)",
+    "aide": ""
+   },
+   {
+    "nom": "cercle",
+    "appel": "dessin.cercle(x y rayon couleur)",
+    "aide": ""
+   },
+   {
+    "nom": "ligne",
+    "appel": "dessin.ligne(x1 y1 x2 y2 epaisseur couleur)",
+    "aide": ""
+   },
+   {
+    "nom": "ecrire",
+    "appel": "dessin.ecrire(x y message taille couleur)",
+    "aide": ""
+   },
+   {
+    "nom": "charger_image",
+    "appel": "dessin.charger_image(chemin)",
+    "aide": "Images PNG."
+   },
+   {
+    "nom": "taille_image",
+    "appel": "dessin.taille_image(image)",
+    "aide": ""
+   },
+   {
+    "nom": "image",
+    "appel": "dessin.image(image x y)",
+    "aide": ""
+   },
+   {
+    "nom": "image_taille",
+    "appel": "dessin.image_taille(image x y largeur hauteur)",
+    "aide": ""
+   },
+   {
+    "nom": "enregistrer",
+    "appel": "dessin.enregistrer(chemin)",
+    "aide": ""
+   },
+   {
+    "nom": "touche",
+    "appel": "dessin.touche(nom)",
+    "aide": ""
+   },
+   {
+    "nom": "souris",
+    "appel": "dessin.souris()",
+    "aide": "Position de la souris : [x, y]"
+   },
+   {
+    "nom": "clic",
+    "appel": "dessin.clic()",
+    "aide": ""
+   }
+  ]
+ },
+ "gui": {
+  "aide": "Interface graphique (Windows uniquement) : boites de dialogue (message, question) et vraies fenetres/composants (creer, bouton, etiquette, champ_texte, sur_clic, executer).",
+  "fonctions": [
+   {
+    "nom": "message",
+    "appel": "gui.message(titre texte)",
+    "aide": ""
+   },
+   {
+    "nom": "question",
+    "appel": "gui.question(titre texte)",
+    "aide": ""
+   },
+   {
+    "nom": "creer",
+    "appel": "gui.creer(titre largeur hauteur)",
+    "aide": ""
+   },
+   {
+    "nom": "bouton",
+    "appel": "gui.bouton(fenetre texte x y largeur hauteur)",
+    "aide": ""
+   },
+   {
+    "nom": "etiquette",
+    "appel": "gui.etiquette(fenetre texte x y largeur hauteur)",
+    "aide": ""
+   },
+   {
+    "nom": "champ_texte",
+    "appel": "gui.champ_texte(fenetre x y largeur hauteur)",
+    "aide": ""
+   },
+   {
+    "nom": "lire_champ",
+    "appel": "gui.lire_champ(champ)",
+    "aide": ""
+   },
+   {
+    "nom": "definir_champ",
+    "appel": "gui.definir_champ(champ texte)",
+    "aide": ""
+   },
+   {
+    "nom": "sur_clic",
+    "appel": "gui.sur_clic(bouton fonction_gestionnaire)",
+    "aide": ""
+   },
+   {
+    "nom": "executer",
+    "appel": "gui.executer()",
+    "aide": ""
+   },
+   {
+    "nom": "fermer",
+    "appel": "gui.fermer(fenetre)",
+    "aide": ""
+   }
+  ]
+ },
+ "texte": {
+  "aide": "Manipulation de chaines : decouper, joindre, remplacer, majuscules/minuscules, rogner, commence_par/finit_par, sous_texte, inverse, position, contient_texte.",
+  "fonctions": [
+   {
+    "nom": "decouper",
+    "appel": "texte.decouper(source separateur)",
+    "aide": ""
+   },
+   {
+    "nom": "joindre",
+    "appel": "texte.joindre(liste separateur)",
+    "aide": ""
+   },
+   {
+    "nom": "remplacer",
+    "appel": "texte.remplacer(source ancien nouveau)",
+    "aide": ""
+   },
+   {
+    "nom": "majuscules",
+    "appel": "texte.majuscules(source)",
+    "aide": ""
+   },
+   {
+    "nom": "minuscules",
+    "appel": "texte.minuscules(source)",
+    "aide": ""
+   },
+   {
+    "nom": "rogner",
+    "appel": "texte.rogner(source)",
+    "aide": ""
+   },
+   {
+    "nom": "commence_par",
+    "appel": "texte.commence_par(source prefixe)",
+    "aide": ""
+   },
+   {
+    "nom": "finit_par",
+    "appel": "texte.finit_par(source suffixe)",
+    "aide": ""
+   },
+   {
+    "nom": "sous_texte",
+    "appel": "texte.sous_texte(source debut fin)",
+    "aide": ""
+   },
+   {
+    "nom": "inverse",
+    "appel": "texte.inverse(source)",
+    "aide": ""
+   },
+   {
+    "nom": "position",
+    "appel": "texte.position(source recherche)",
+    "aide": ""
+   },
+   {
+    "nom": "contient_texte",
+    "appel": "texte.contient_texte(source recherche)",
+    "aide": ""
+   }
+  ]
+ },
+ "temps": {
+  "aide": "Date et heure : maintenant, annee/mois/jour/heure/minute/seconde, jour_semaine, formater (codes strftime).",
+  "fonctions": [
+   {
+    "nom": "maintenant",
+    "appel": "temps.maintenant()",
+    "aide": ""
+   },
+   {
+    "nom": "annee",
+    "appel": "temps.annee(horodatage)",
+    "aide": ""
+   },
+   {
+    "nom": "mois",
+    "appel": "temps.mois(horodatage)",
+    "aide": ""
+   },
+   {
+    "nom": "jour",
+    "appel": "temps.jour(horodatage)",
+    "aide": ""
+   },
+   {
+    "nom": "heure",
+    "appel": "temps.heure(horodatage)",
+    "aide": ""
+   },
+   {
+    "nom": "minute",
+    "appel": "temps.minute(horodatage)",
+    "aide": ""
+   },
+   {
+    "nom": "seconde",
+    "appel": "temps.seconde(horodatage)",
+    "aide": ""
+   },
+   {
+    "nom": "jour_semaine",
+    "appel": "temps.jour_semaine(horodatage)",
+    "aide": ""
+   },
+   {
+    "nom": "formater",
+    "appel": "temps.formater(horodatage motif)",
+    "aide": ""
+   }
+  ]
+ },
+ "web": {
+  "aide": "Lire une page web et creer un petit site : lire, servir, echapper.",
+  "fonctions": [
+   {
+    "nom": "lire",
+    "appel": "web.lire(adresse)",
+    "aide": "Contenu d'une page, sous forme de texte."
+   },
+   {
+    "nom": "echapper",
+    "appel": "web.echapper(contenu)",
+    "aide": "A utiliser sur tout texte venu d'un visiteur avant de le mettre dans une page."
+   },
+   {
+    "nom": "servir",
+    "appel": "web.servir(port page)",
+    "aide": "Appelle page(visite) a chaque visite et envoie le texte retourne. visite contient \"chemin\", \"parametres\" et \"methode\". Retourner rien donne une page \"introuvable\". Le site n'est visible que depuis cet ordinateur."
+   }
+  ]
+ },
+ "json": {
+  "aide": "Echanger des donnees : lire (texte vers dictionnaire ou liste), ecrire (l'inverse).",
+  "fonctions": [
+   {
+    "nom": "lire",
+    "appel": "json.lire(contenu)",
+    "aide": ""
+   },
+   {
+    "nom": "ecrire",
+    "appel": "json.ecrire(valeur)",
+    "aide": ""
+   }
+  ]
+ },
+ "base": {
+  "aide": "Petite base de donnees dans un fichier : ouvrir, ajouter, lire, tout, chercher, modifier, supprimer.",
+  "fonctions": [
+   {
+    "nom": "copie",
+    "appel": "base.copie(d)",
+    "aide": ""
+   },
+   {
+    "nom": "table",
+    "appel": "base.table(b nom)",
+    "aide": ""
+   },
+   {
+    "nom": "noter",
+    "appel": "base.noter(b operation)",
+    "aide": ""
+   },
+   {
+    "nom": "appliquer",
+    "appel": "base.appliquer(b operation)",
+    "aide": ""
+   },
+   {
+    "nom": "ouvrir",
+    "appel": "base.ouvrir(chemin)",
+    "aide": "Ouvre la base, ou la cree si le fichier n'existe pas."
+   },
+   {
+    "nom": "ajouter",
+    "appel": "base.ajouter(b nom fiche)",
+    "aide": "Ajoute une fiche (un dictionnaire) et renvoie son numero."
+   },
+   {
+    "nom": "lire",
+    "appel": "base.lire(b nom id)",
+    "aide": "Fiche portant ce numero, ou rien."
+   },
+   {
+    "nom": "tout",
+    "appel": "base.tout(b nom)",
+    "aide": "Toutes les fiches d'une table."
+   },
+   {
+    "nom": "chercher",
+    "appel": "base.chercher(b nom champ valeur)",
+    "aide": "Fiches dont le champ a exactement cette valeur."
+   },
+   {
+    "nom": "modifier",
+    "appel": "base.modifier(b nom id champs)",
+    "aide": "Change certains champs ; faux si la fiche n'existe pas."
+   },
+   {
+    "nom": "supprimer",
+    "appel": "base.supprimer(b nom id)",
+    "aide": "Efface une fiche ; faux si elle n'existe pas."
+   }
+  ]
+ }
+}

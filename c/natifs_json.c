@@ -20,6 +20,7 @@ typedef struct { char *s; size_t n, capacite; } Tampon;
 
 /* Une erreur pendant l'ecriture ne passe pas par free : on verifie avant. */
 static void tampon_ajouter(Tampon *t, const char *s, size_t n) {
+    if (n == 0) return;
     if (t->n + n > t->capacite) {
         t->capacite = (t->n + n) * 2;
         t->s = memoire_reallouer(t->s, t->capacite);

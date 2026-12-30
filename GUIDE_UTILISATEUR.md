@@ -22,8 +22,12 @@ quelque chose pour voir. Vous ne pouvez rien casser.
 11. [Prévoir les erreurs](#11-prévoir-les-erreurs)
 12. [Les modules](#12-les-modules)
 13. [Créer un site web](#13-créer-un-site-web)
-14. [Au secours, ça ne marche pas](#14-au-secours-ça-ne-marche-pas)
-15. [Aide-mémoire](#15-aide-mémoire)
+14. [Garder des informations](#14-garder-des-informations)
+15. [Les objets](#15-les-objets)
+16. [Dessiner et faire un jeu](#16-dessiner-et-faire-un-jeu)
+17. [Partager son programme](#17-partager-son-programme)
+18. [Au secours, ça ne marche pas](#18-au-secours-ça-ne-marche-pas)
+19. [Aide-mémoire](#19-aide-mémoire)
 
 ## 1. Installer
 
@@ -338,6 +342,9 @@ BONJOUR
 | `web` | lire une page web, créer un petit site |
 | `gui` | fenêtres et boutons (Windows) |
 | `reseau` | connexions réseau directes |
+| `dessin` | dessins, images et jeux (chapitre 16) |
+| `json` | lire et écrire du JSON |
+| `base` | garder des informations (chapitre 14) |
 
 `easylang --aide modules` donne le détail. Écrire puis relire un fichier :
 
@@ -354,6 +361,17 @@ Acheter du pain
 
 Vous pouvez aussi importer votre propre fichier, avec des guillemets :
 `importe "outils.elg" comme outils`.
+
+**Installer un module.** `easylang installer` montre les modules proposés sur
+Internet. Pour en prendre un, dans le dossier de votre programme :
+
+```text
+easylang installer tableau
+```
+
+Il arrive dans le dossier `modules` et s'utilise avec
+`importe "modules/tableau.elg"`. Si un module peut toucher à vos fichiers ou à
+Internet, Easy Language vous prévient et demande votre accord.
 
 ## 13. Créer un site web
 
@@ -398,7 +416,148 @@ pour vos outils personnels, pas pour être mis en ligne.
 Pour lire une page sur internet : `web.lire("https://example.com")`. Deux
 programmes complets vous attendent dans `exemples/web`.
 
-## 14. Au secours, ça ne marche pas
+## 14. Garder des informations
+
+Une variable disparaît quand le programme s'arrête. Le module `base` garde vos
+informations dans un fichier :
+
+```elg
+importe base
+soit b = base.ouvrir("amis.base")
+soit numero = base.ajouter(b, "amis", {"nom": "Awa", "age": 20})
+base.ajouter(b, "amis", {"nom": "Paul", "age": 31})
+base.modifier(b, "amis", numero, {"age": 21})
+pour chaque ami dans base.tout(b, "amis") alors:
+    affiche ami["nom"] ami["age"]
+```
+
+```resultat
+Awa 21
+Paul 31
+```
+
+`"amis"` est le nom de la table, comme une feuille d'un classeur. Chaque ligne
+reçoit un numéro, rangé dans `ami["id"]`. À vous d'essayer aussi
+`base.chercher(b, "amis", "nom", "Awa")` et `base.supprimer(b, "amis", numero)`.
+
+## 15. Les objets
+
+Une **classe** est un modèle, un **objet** est fabriqué avec ce modèle. Il a ses
+propres informations et ses propres fonctions.
+
+```elg
+classe Chat:
+    fonction creer(soi nom):
+        soi.nom = nom
+        soi.faim = 2
+    fonction manger(soi):
+        soi.faim -= 1
+        affiche soi.nom "mange. Faim :" soi.faim
+
+soit mimi = Chat("Mimi")
+soit felix = Chat("Félix")
+mimi.manger()
+mimi.manger()
+felix.manger()
+```
+
+```resultat
+Mimi mange. Faim : 1
+Mimi mange. Faim : 0
+Félix mange. Faim : 1
+```
+
+- `creer` est appelée toute seule quand on écrit `Chat("Mimi")`.
+- `soi` veut dire « cet objet-là ». On l'écrit en premier dans chaque fonction
+  de la classe, mais pas quand on l'appelle.
+
+Une classe peut reprendre tout ce que fait une autre, puis ajouter le reste :
+
+```elg
+classe Animal:
+    fonction creer(soi nom):
+        soi.nom = nom
+    fonction dormir(soi):
+        affiche soi.nom "dort"
+
+classe Oiseau(Animal):
+    fonction voler(soi):
+        affiche soi.nom "vole"
+
+soit kiwi = Oiseau("Kiwi")
+kiwi.voler()
+kiwi.dormir()
+```
+
+```resultat
+Kiwi vole
+Kiwi dort
+```
+
+## 16. Dessiner et faire un jeu
+
+```text
+importe dessin
+
+soit x = 200
+dessin.ouvrir("Mon jeu" 400 300)
+tantque dessin.montrer() alors:
+    si dessin.touche("droite") alors:
+        x += 3
+    si dessin.touche("gauche") alors:
+        x -= 3
+    dessin.effacer("blanc")
+    dessin.cercle(x 150 20 "rouge")
+    dessin.ecrire(10 10 "Utilisez les flèches" 20 "noir")
+```
+
+`dessin.montrer()` affiche l'image, 60 fois par seconde, et répond `faux` quand
+on ferme la fenêtre. Le point `0 0` est **en haut à gauche** : plus `y` est
+grand, plus on descend.
+
+| Écrire | Effet |
+|---|---|
+| `dessin.rectangle(x y largeur hauteur "bleu")` | un rectangle |
+| `dessin.cercle(x y rayon "rouge")` | un disque |
+| `dessin.ligne(x1 y1 x2 y2 epaisseur "vert")` | un trait |
+| `dessin.ecrire(x y "texte" taille "noir")` | du texte |
+| `dessin.charger_image("chat.png")` puis `dessin.image(i x y)` | une image PNG |
+| `dessin.touche("espace")` | la touche est-elle appuyée ? |
+| `dessin.souris()` et `dessin.clic()` | la souris |
+
+Couleurs : noir, blanc, gris, rouge, vert, bleu, jaune, orange, violet, rose,
+marron, cyan, ou un code comme `"#FF8800"`. Un jeu complet vous attend dans
+`exemples/jeux/balle.elg`.
+
+Les fenêtres s'ouvrent sous Windows et Linux. Dans la page « Essayer » du site,
+le dessin s'affiche mais le clavier n'est pas pris en compte.
+
+## 17. Partager son programme
+
+**Créer un programme autonome.** Vos amis n'ont pas besoin d'installer Easy
+Language :
+
+```text
+easylang construire jeu.elg
+```
+
+Sous Windows vous obtenez `jeu.exe`, prêt à envoyer. Il contient votre programme
+et ses modules, mais pas les images : envoyez-les avec, dans le même dossier. Il
+fonctionne sur le même système que le vôtre (un `.exe` fait sous Windows marche
+sous Windows). Windows peut afficher un avertissement, car le fichier n'est pas
+signé.
+
+**Lancer sans risque un programme reçu.** Le mode protégé lui interdit vos
+fichiers et Internet :
+
+```text
+easylang --protege jeu_recu.elg
+```
+
+Attention, il protège pour un fichier `.elg`, pas pour un `.exe` que quelqu'un
+vous envoie.
+
+## 18. Au secours, ça ne marche pas
 
 Lisez le message : il donne le **numéro de la ligne** et recopie la ligne en
 cause.
@@ -430,7 +589,7 @@ s'arrête à chaque ligne. En terminal : `easy_debogueur programme.elg`.
 | `br 12` | ne plus s'arrêter à la ligne 12 |
 | `q` | quitter |
 
-## 15. Aide-mémoire
+## 19. Aide-mémoire
 
 ```text
 affiche "texte" x                  montrer
@@ -454,6 +613,10 @@ essaie:                            prévoir une erreur
     ...
 attrape e:
     ...
+
+classe Chat:                       créer une sorte d'objet
+    fonction creer(soi nom):
+        soi.nom = nom
 
 importe math                       ouvrir un module
 ```

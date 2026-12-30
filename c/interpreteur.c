@@ -25,6 +25,7 @@
 #include "natifs_texte.h"
 #include "natifs_web.h"
 #include "natifs_json.h"
+#include "natifs_dessin.h"
 #include "util.h"
 
 static HookInstruction hook_avant_instruction;
@@ -361,6 +362,7 @@ typedef enum {
     NATIF_OS,
     NATIF_RESEAU,
     NATIF_GUI,
+    NATIF_DESSIN,
     NATIF_TEXTE,
     NATIF_TEMPS,
     NATIF_WEB, NATIF_JSON,
@@ -375,6 +377,7 @@ static GroupeNatif groupe_natif(const char *nom) {
                  : natifs_os_est(nom) ? NATIF_OS
                  : natifs_reseau_est(nom) ? NATIF_RESEAU
                  : natifs_gui_est(nom) ? NATIF_GUI
+                 : natifs_dessin_est(nom) ? NATIF_DESSIN
                  : natifs_texte_est(nom) ? NATIF_TEXTE
                  : natifs_temps_est(nom) ? NATIF_TEMPS
                  : natifs_web_est(nom) ? NATIF_WEB
@@ -397,8 +400,16 @@ static int permis_en_protege(GroupeNatif groupe, const char *nom) {
         case NATIF_CORE: case NATIF_MATH: case NATIF_TEXTE: case NATIF_TEMPS: case NATIF_GUI: case NATIF_JSON: return 1;
         case NATIF_OS: return strcmp(nom, "horodatage") == 0 || strcmp(nom, "dormir") == 0;
         case NATIF_WEB: return strcmp(nom, "web_echapper") == 0;
+        case NATIF_DESSIN: return strcmp(nom, "dessin_charger") != 0 && strcmp(nom, "dessin_enregistrer") != 0;
         default: return 0;
     }
+}
+
+int interpreteur_acces(const char *nom) {
+    nom = symbole_interner(nom, strlen(nom));
+    GroupeNatif groupe = groupe_natif(nom);
+    if (groupe == NATIF_AUCUN || permis_en_protege(groupe, nom)) return 0;
+    return groupe == NATIF_WEB || groupe == NATIF_RESEAU ? ACCES_INTERNET : ACCES_FICHIERS;
 }
 
 static Valeur executer_native(GroupeNatif groupe, const char *nom, Valeur *args, int nb, int ligne) {
@@ -411,6 +422,7 @@ static Valeur executer_native(GroupeNatif groupe, const char *nom, Valeur *args,
         case NATIF_OS: return natifs_os_appeler(nom, args, nb, ligne);
         case NATIF_RESEAU: return natifs_reseau_appeler(nom, args, nb, ligne);
         case NATIF_GUI: return natifs_gui_appeler(nom, args, nb, ligne);
+        case NATIF_DESSIN: return natifs_dessin_appeler(nom, args, nb, ligne);
         case NATIF_TEXTE: return natifs_texte_appeler(nom, args, nb, ligne);
         case NATIF_TEMPS: return natifs_temps_appeler(nom, args, nb, ligne);
         case NATIF_WEB: return natifs_web_appeler(nom, args, nb, ligne);

@@ -40,6 +40,8 @@ Verifier 'json' (Lancer "importe json`naffiche json.ecrire({`"a`": [1, 2.0]})") 
 $base = (Join-Path $travail 'essai.base').Replace('\', '/')
 Verifier 'base' (Lancer "importe base`nsoit b = base.ouvrir(`"$base`")`nbase.ajouter(b, `"t`", {`"n`": 5})`naffiche base.tout(base.ouvrir(`"$base`"), `"t`")") '^\[\{n: 5, id: 1\}\]$'
 
+Verifier 'fenetre de dessin' (Lancer "importe dessin`ndessin.ouvrir(`"Essai`" 200 100)`nsoit n = 0`ntantque dessin.montrer() alors:`n    dessin.effacer(`"bleu`")`n    n += 1`n    si n == 30 alors:`n        dessin.fermer()`naffiche `"images`" n") '^images 30$'
+
 $jeu = Join-Path $travail 'jeu.elg'
 [IO.File]::WriteAllText($jeu, "importe math`naffiche `"seul`" math.racine(16) arguments()")
 & $easylang construire $jeu | Out-Null
