@@ -2,7 +2,7 @@
 
 > Langage de programmation interprété dont les mots-clés sont en français (`si`, `alors`, `tantque`, `affiche`). Gratuit, licence MIT, créé par Abiye Enzo. Fichiers `.elg`. Version {{version}} du {{date}}.
 
-Easy Language s'adresse aux débutants francophones, aux élèves et aux enseignants. L'interpréteur est écrit en C, sans dépendance. Il fonctionne sous Windows et Linux, et dans le navigateur. Il est livré avec un éditeur (Windows), un débogueur pas à pas et une extension VS Code.
+Easy Language s'adresse aux débutants francophones, aux élèves et aux enseignants. L'interpréteur est écrit en C, sans dépendance. Il fonctionne sous Windows et Linux, et dans le navigateur. Il est livré avec un éditeur (Windows), un débogueur pas à pas et une [extension VS Code](https://marketplace.visualstudio.com/items?itemName=abiye-enzo.easy-language-elg).
 
 ## Exemple
 

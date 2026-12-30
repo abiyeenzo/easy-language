@@ -421,8 +421,9 @@ bibliothèques de calcul comme NumPy.
 ## VS Code
 
 Le dossier [`vscode/`](vscode/) contient une extension : couleurs, suggestions,
-modèles de code et bouton Lancer. `python3 vscode/construire.py` fabrique le
-fichier `.vsix` à installer.
+modèles de code et bouton Lancer. Elle s'installe depuis le
+[magasin de VS Code](https://marketplace.visualstudio.com/items?itemName=abiye-enzo.easy-language-elg).
+`python3 vscode/construire.py` fabrique le fichier `.vsix`.
 
 ## Distribution sous Windows
 
