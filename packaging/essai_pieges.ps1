@@ -19,7 +19,13 @@ public static class Pieges {
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr f, uint m, IntPtr w, IntPtr l, uint o, uint ms, out IntPtr r);
     [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr f, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr f, IntPtr r, IntPtr g, uint o);
-    [DllImport("user32.dll")] static extern bool MoveWindow(IntPtr f, int x, int y, int l, int h, bool p);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr f, IntPtr apres, int x, int y, int l, int h, uint o);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr f, IntPtr p);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenThread(uint a, bool h, uint n);
+    [DllImport("kernel32.dll")] static extern uint SuspendThread(IntPtr t);
+    [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr t);
+    [DllImport("kernel32.dll")] static extern bool GetThreadContext(IntPtr t, IntPtr c);
+    [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr p, IntPtr a, byte[] t, IntPtr n, out IntPtr lu);
 
     static Random R;
     static Process P;
@@ -37,8 +43,30 @@ public static class Pieges {
 
     static bool Envoyer(uint m, IntPtr w, IntPtr l, out IntPtr r) { return SendMessageTimeoutW(F, m, w, l, 0, 20000, out r) != IntPtr.Zero; }
 
+    static bool Dessiner() { IntPtr r; RedrawWindow(F, IntPtr.Zero, IntPtr.Zero, 1); return Envoyer(0x0F, IntPtr.Zero, IntPtr.Zero, out r); }
+
+    /* Ou en est l'editeur fige : adresses de son code presentes sur la pile. */
+    static void Situer() {
+        IntPtr t = OpenThread(0x4A, false, GetWindowThreadProcessId(F, IntPtr.Zero)), brut = Marshal.AllocHGlobal(1300), c = (IntPtr)(((long)brut + 15) & ~15L), lu;
+        long bas = (long)P.MainModule.BaseAddress, haut = bas + P.MainModule.ModuleMemorySize;
+        for (int essai = 0; essai < 3; essai++) {
+            for (int i = 0; i < 1232; i += 4) Marshal.WriteInt32(c, i, 0);
+            Marshal.WriteInt32(c, 0x30, 0x100003);
+            SuspendThread(t);
+            bool ok = GetThreadContext(t, c);
+            long rip = Marshal.ReadInt64(c, 0xF8), rsp = Marshal.ReadInt64(c, 0x98);
+            var pile = new byte[16384];
+            ReadProcessMemory(P.Handle, (IntPtr)rsp, pile, (IntPtr)pile.Length, out lu);
+            ResumeThread(t);
+            var s = new StringBuilder("       pile " + ok + " base " + bas.ToString("x") + " rip " + (rip >= bas && rip < haut ? "+" + (rip - bas).ToString("x") : "hors") + " :");
+            for (int i = 0, n = 0; i + 8 <= (int)lu && n < 40; i += 8) { long v = BitConverter.ToInt64(pile, i); if (v >= bas && v < haut) { s.Append(" +" + (v - bas).ToString("x")); n++; } }
+            Console.WriteLine(s);
+            System.Threading.Thread.Sleep(300);
+        }
+    }
+
     static void Demarrer() {
-        if (P != null && !P.HasExited) { P.Kill(); P.WaitForExit(); }
+        if (P != null && !P.HasExited) { P.Kill(); if (!P.WaitForExit(20000)) throw new Exception("editeur impossible a arreter"); }
         P = Process.Start(new ProcessStartInfo(Exe) { UseShellExecute = false });
         F = IntPtr.Zero;
         for (int i = 0; i < 300 && F == IntPtr.Zero; i++) { System.Threading.Thread.Sleep(50); F = FindWindowW("EasyLanguageEditeur", null); }
@@ -78,7 +106,7 @@ public static class Pieges {
             else if (k == 8) PostMessageW(F, 0x20A, (IntPtr)((long)(short)R.Next(-1200, 1200) << 16), (IntPtr)((300 << 16) | 500));
             else { int x = R.Next(420, 560), y = R.Next(200, 330); IntPtr l = (IntPtr)((y << 16) | x); PostMessageW(F, 0x201, (IntPtr)1, l); PostMessageW(F, 0x200, (IntPtr)1, (IntPtr)(((y + R.Next(-40, 40)) << 16) | (x + 30))); PostMessageW(F, 0x202, IntPtr.Zero, l); }
         }
-        if (R.Next(6) == 0) MoveWindow(F, 0, 0, R.Next(100, 1000), R.Next(100, 740), true);
+        if (R.Next(6) == 0) SetWindowPos(F, IntPtr.Zero, 0, 0, R.Next(100, 1000), R.Next(100, 740), 0x4014);
     }
 
     static bool Ouvrir(string chemin, out bool accepte) {
@@ -126,11 +154,9 @@ public static class Pieges {
                 if (titre.ToString().Contains(nom)) affiches++;
             }
             if (vit) {
-                RedrawWindow(F, IntPtr.Zero, IntPtr.Zero, 0x101);
-                if (a) Agiter();
-                vit = Envoyer(0, IntPtr.Zero, IntPtr.Zero, out r);
-                RedrawWindow(F, IntPtr.Zero, IntPtr.Zero, 0x101);
-                vit = vit && Envoyer(0, IntPtr.Zero, IntPtr.Zero, out r);
+                vit = Dessiner();
+                if (vit && a) Agiter();
+                vit = vit && Envoyer(0, IntPtr.Zero, IntPtr.Zero, out r) && Dessiner();
             }
             double ms = t.Elapsed.TotalMilliseconds;
             if (ms > pire) { pire = ms; lePire = sorte + ", " + b.Length + " octets"; File.Copy(chemin, Path.Combine(garder, "le_plus_lent.elg"), true); }
@@ -139,6 +165,7 @@ public static class Pieges {
                 defauts++;
                 Console.WriteLine("ECHEC  " + (plante ? "plantage" : "bloque") + " : " + sorte + ", " + nom);
                 File.Copy(chemin, Path.Combine(garder, nom), true);
+                if (!plante) try { Situer(); } catch (Exception x) { Console.WriteLine("       " + x.Message); }
                 foreach (var l in Lire(journal).Split('\n')) if (l.Contains("Plantage")) Console.WriteLine("       " + l.Trim());
                 Demarrer();
                 File.Delete(journal);

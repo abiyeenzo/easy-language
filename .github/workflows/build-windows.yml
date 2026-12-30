@@ -96,8 +96,9 @@ jobs:
         run: ./packaging/essai_editeur.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Captures "$PWD\captures"
 
       - name: Ouvrir des fichiers pieges dans l'editeur
+        timeout-minutes: 8
         shell: pwsh
-        run: ./packaging/essai_pieges.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Garder "$PWD\captures\pieges" -Graine ${{ github.run_number }}
+        run: ./packaging/essai_pieges.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Garder "$PWD\captures\pieges" -Graine 74
 
       - name: Recuperer l'editeur ancien
         uses: actions/download-artifact@v4
