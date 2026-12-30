@@ -107,7 +107,10 @@ Verifier 'descendre la ligne' (Contenu) "soit b = 2`nsoit a = 1`nsoit c = 3"
 Touches '^/'
 Verifier 'commenter' (Contenu) "soit b = 2`n# soit a = 1`nsoit c = 3"
 Touches '^/'
-Touches '^a^c{DOWN}^v' 600
+Touches '^a'
+Touches '^c'
+Touches '{DOWN}'
+Touches '^v' 600
 Verifier 'copier et coller' (Contenu) "soit b = 2`nsoit a = 1`nsoit c = 3`nsoit b = 2`nsoit a = 1`nsoit c = 3"
 Touches '^{HOME}^f' 500
 Touches 'soit' 600
