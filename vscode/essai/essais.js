@@ -41,6 +41,7 @@ exports.run = async () => {
   await essai('fonctions du module', async () => assert((await noms('importe math comme m\naffiche m.')).includes('racine')));
   await essai('nom piege sans effet', async () => assert(!(await noms('constructor.')).includes('racine') && !(await noms('__proto__.')).includes('racine')));
   await essai('longue ligne sans blocage', async () => { const t = Date.now(); await noms('a'.repeat(200000)); assert(Date.now() - t < 4000, `${Date.now() - t} ms`); });
+  await essai('lignes vides sans blocage', async () => { const t = Date.now(); await noms('\n'.repeat(100000) + 'math.'); assert(Date.now() - t < 6000, `${Date.now() - t} ms`); });
   await essai('faute signalee', async () => { await remplacer('afiche 1\n'); assert.notStrictEqual(await lancer('easylang.lancer'), 0); assert.strictEqual(fs.readFileSync(process.env.ELG, 'utf8'), 'afiche 1\n'); });
   await remplacer('importe math\naffiche math.racine(9)\n');
   await d.save();

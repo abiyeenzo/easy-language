@@ -56,9 +56,9 @@ function suggestions(document, position) {
   if (/^\s*importe\s+\w*$/.test(avant)) {
     return Object.keys(modules).map((m) => nouvelle(m, vscode.CompletionItemKind.Module, 'module', modules[m].aide));
   }
-  const membre = /([\p{L}_][\p{L}\p{N}_]*)\.[\p{L}\p{N}_]*$/u.exec(avant);
+  const membre = /([\p{L}_][\p{L}\p{N}_]*)\.[\p{L}\p{N}_]*$/u.exec(avant.slice(-200)); /* borne : sinon tres lent sur une ligne geante */
   if (membre) {
-    const alias = new RegExp(`^\\s*importe\\s+(\\w+)\\s+comme\\s+${membre[1]}\\s*$`, 'm').exec(document.getText());
+    const alias = new RegExp(`^[ \\t]*importe[ \\t]+(\\w+)[ \\t]+comme[ \\t]+${membre[1]}[ \\t]*\\r?$`, 'm').exec(document.getText());
     const nom = alias ? alias[1] : membre[1];
     if (!Object.hasOwn(modules, nom)) return [];
     return modules[nom].fonctions.map((f) => nouvelle(f.nom, vscode.CompletionItemKind.Function, f.appel, f.aide));
