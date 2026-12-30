@@ -1,0 +1,15 @@
+# Au clair de la lune, puis les effets sonores du module son.
+importe son
+
+soit air = [["do" 1] ["do" 1] ["do" 1] ["ré" 1] ["mi" 2] ["ré" 2]
+            ["do" 1] ["mi" 1] ["ré" 1] ["ré" 1] ["do" 4]]
+
+pour chaque n dans air alors:
+    affiche f"{n[0]} pendant {n[1] * 0.3} s"
+    son.note(n[0] n[1] * 0.3)
+son.attendre()
+
+pour chaque nom dans ["tir" "piece" "saut" "explosion" "perdu" "gagne"] alors:
+    affiche nom
+    son.effet(nom)
+    son.attendre()

@@ -18,7 +18,7 @@ Les blocs sont délimités par un décalage de 4 espaces, après un `:`. Une var
 
 ## Modules fournis
 
-math, texte, temps, json, os, base (petite base de données), web (lire une page, petit site local), reseau (client TCP), gui (fenêtres Windows), dessin (formes, images, clavier, souris).
+math, texte, temps, json, os, base (petite base de données), web (lire une page, petit site local), reseau (client TCP), gui (fenêtres Windows), dessin (formes, images, clavier, souris), son (notes, effets, fichiers WAV).
 
 ## Vitesse, démarrage compris, sur la même machine Linux
 

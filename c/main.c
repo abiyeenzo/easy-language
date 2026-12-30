@@ -10,6 +10,7 @@
 #include "interpreteur.h"
 #include "lexer.h"
 #include "memoire.h"
+#include "natifs_son.h"
 #include "paquet.h"
 #include "util.h"
 
@@ -46,8 +47,9 @@ static int saisie_incomplete(const char *s) {
     int ouverts = 0;
     char dernier = '\0';
     for (; *s; s++) {
-        if (*s == '"') {
-            for (s++; *s && *s != '"' && *s != '\n'; s++) if (*s == '\\' && s[1]) s++;
+        if (*s == '"' || *s == '\'') {
+            char guillemet = *s;
+            for (s++; *s && *s != guillemet && *s != '\n'; s++) if (*s == '\\' && s[1]) s++;
             if (!*s) return 0;
         } else if (*s == '#') {
             while (s[1] && s[1] != '\n') s++;
@@ -104,6 +106,7 @@ static int executer(const char *nom, char *source, const char *dossier, int nb, 
     Noeud *programme = analyseur_analyser(lexer_tokeniser(source));
     interpreteur_definir_dossier(dossier);
     interpreteur_executer(programme, globales);
+    natifs_son_finir();
     return 0;
 }
 

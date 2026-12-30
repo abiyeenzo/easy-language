@@ -117,8 +117,9 @@ static Noeud *litteral_texte(const char *s, size_t n, int ligne) {
 static size_t fin_accolade(const char *s, size_t i) {
     int profondeur = 0;
     for (;; i++) {
-        if (s[i] == '"') {
-            for (i++; s[i] != '"'; i++) if (s[i] == '\\') i++;
+        if (s[i] == '"' || s[i] == '\'') {
+            char guillemet = s[i];
+            for (i++; s[i] != guillemet; i++) if (s[i] == '\\') i++;
         } else if (s[i] == '{') {
             profondeur++;
         } else if (s[i] == '}' && --profondeur == 0) {

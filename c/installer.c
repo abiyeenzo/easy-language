@@ -46,11 +46,11 @@ static int mot_dans(const char *mot, size_t n, const char *const *liste) {
 static int acces_du_module(const char *s) {
     static const char *const fichiers[] = {"os", "base", NULL}, *const internet[] = {"web", "reseau", NULL},
         *const sur_images[] = {"charger_image", "enregistrer", NULL};
-    int acces = 0, apres_importe = 0, dessin = 0, images = 0;
+    int acces = 0, apres_importe = 0, dessin = 0, images = 0, son = 0, chargement = 0;
     while (*s) {
         if (!strncmp(s, "\xC2\xA0", 2)) { s += 2; continue; } /* espace insecable, permis par le langage */
         if (!isalpha((unsigned char)*s) && *s != '_') {
-            if (apres_importe && *s == '"') acces |= ACCES_FICHIERS | ACCES_INTERNET; /* autre module, contenu inconnu */
+            if (apres_importe && (*s == '"' || *s == '\'')) acces |= ACCES_FICHIERS | ACCES_INTERNET; /* autre module, contenu inconnu */
             if (!isspace((unsigned char)*s)) apres_importe = 0;
             s++;
             continue;
@@ -61,6 +61,8 @@ static int acces_du_module(const char *s) {
         if (apres_importe && mot_dans(debut, n, fichiers)) acces |= ACCES_FICHIERS;
         if (apres_importe && mot_dans(debut, n, internet)) acces |= ACCES_INTERNET;
         dessin |= apres_importe && n == 6 && !strncmp(debut, "dessin", 6);
+        son |= apres_importe && n == 3 && !strncmp(debut, "son", 3);
+        chargement |= n == 7 && !strncmp(debut, "charger", 7);
         images |= mot_dans(debut, n, sur_images);
         apres_importe = n == 7 && !strncmp(debut, "importe", 7);
         char mot[64];
@@ -70,7 +72,7 @@ static int acces_du_module(const char *s) {
             acces |= interpreteur_acces(mot);
         }
     }
-    return dessin && images ? acces | ACCES_FICHIERS : acces;
+    return (dessin && images) || (son && chargement) ? acces | ACCES_FICHIERS : acces;
 }
 
 static int confirmer(const char *question) {

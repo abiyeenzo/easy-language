@@ -14,13 +14,22 @@
             { "name": "meta.embedded.elg", "begin": "\\{", "end": "\\}|(?=\"|$)", "patterns": [{ "include": "#code" }] }
           ]
         },
-        { "name": "string.quoted.double.elg", "begin": "\"", "end": "\"|$", "patterns": [{ "include": "#echappement" }] },
+        {
+          "name": "string.quoted.single.elg", "begin": "\\bf(')", "end": "'|$",
+          "patterns": [
+            { "include": "#echappement" },
+            { "name": "constant.character.escape.elg", "match": "\\{\\{|\\}\\}" },
+            { "name": "meta.embedded.elg", "begin": "\\{", "end": "\\}|(?='|$)", "patterns": [{ "include": "#code" }] }
+          ]
+        },
         { "include": "#code" }
       ]
     },
     "echappement": { "name": "constant.character.escape.elg", "match": "\\\\." },
     "code": {
       "patterns": [
+        { "name": "string.quoted.double.elg", "begin": "\"", "end": "\"|$", "patterns": [{ "include": "#echappement" }] },
+        { "name": "string.quoted.single.elg", "begin": "'", "end": "'|$", "patterns": [{ "include": "#echappement" }] },
         {
           "match": "\\b(fonction|classe)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
           "captures": { "1": { "name": "storage.type.elg" }, "2": { "name": "entity.name.function.elg" } }

@@ -91,14 +91,16 @@ char *lexer_decoder_texte(const char *brut, size_t n, size_t *octets) {
     return d;
 }
 
-/* Indice du guillemet fermant, x->i etant juste apres l'ouvrant. */
+/* Indice du guillemet fermant, j etant l'indice de l'ouvrant : " ou '. */
 static size_t fin_texte(Lexer *x, size_t j) {
-    while (j < x->n && x->s[j] != '"' && x->s[j] != '\n') j += x->s[j] == '\\' ? 2 : 1;
-    if (j >= x->n || x->s[j] != '"') erreur_lexicale(x->ligne, "chaine de texte non terminee");
+    char guillemet = x->s[j++];
+    while (j < x->n && x->s[j] != guillemet && x->s[j] != '\n') j += x->s[j] == '\\' ? 2 : 1;
+    if (j >= x->n || x->s[j] != guillemet) erreur_lexicale(x->ligne, "chaine de texte non terminee");
     return j;
 }
 
 static size_t fin_texte_f(Lexer *x, size_t j) {
+    char guillemet = x->s[j++];
     int profondeur = 0;
     for (;; j++) {
         if (j >= x->n || x->s[j] == '\n') {
@@ -106,12 +108,12 @@ static size_t fin_texte_f(Lexer *x, size_t j) {
         }
         char c = x->s[j];
         if (profondeur == 0) {
-            if (c == '"') return j;
+            if (c == guillemet) return j;
             if (c == '\\') j++;
             else if (c == '{' && j + 1 < x->n && x->s[j + 1] == '{') j++;
             else if (c == '{') profondeur = 1;
-        } else if (c == '"') {
-            j = fin_texte(x, j + 1);
+        } else if (c == '"' || c == '\'') {
+            j = fin_texte(x, j);
         } else if (c == '{') {
             profondeur++;
         } else if (c == '}') {
@@ -170,8 +172,8 @@ static void lire_nom(Lexer *x) {
     size_t longueur = j - x->i;
     const char *mot = x->s + x->i;
 
-    if (longueur == 1 && mot[0] == 'f' && j < x->n && x->s[j] == '"') {
-        size_t fin = fin_texte_f(x, j + 1);
+    if (longueur == 1 && mot[0] == 'f' && j < x->n && (x->s[j] == '"' || x->s[j] == '\'')) {
+        size_t fin = fin_texte_f(x, j);
         Jeton jt = jeton_simple(T_TEXTE_F, x->ligne);
         jt.texte = x->s + j + 1;
         jt.octets = fin - j - 1;
@@ -250,8 +252,8 @@ static void lire_ligne_logique(Lexer *x) {
             x->espace_vu = 1;
         } else if (c == '#') {
             while (x->i < x->n && x->s[x->i] != '\n') x->i++;
-        } else if (c == '"') {
-            size_t fin = fin_texte(x, x->i + 1);
+        } else if (c == '"' || c == '\'') {
+            size_t fin = fin_texte(x, x->i);
             Jeton jt = jeton_simple(T_TEXTE, x->ligne);
             jt.texte = lexer_decoder_texte(x->s + x->i + 1, fin - x->i - 1, &jt.octets);
             emettre(x, jt);

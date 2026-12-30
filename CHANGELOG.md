@@ -2,6 +2,15 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [Non publie]
+
+### Ajoute
+- Module `son` : notes (`son.note("do" 0.5)`), effets tout prets
+  (`son.effet("explosion")`), fichiers WAV, musique en boucle, volume. Marche
+  sous Windows, sous Linux et dans le navigateur, sans rien installer.
+- Les textes s'ecrivent aussi entre apostrophes : `'il dit "oui"'`. On peut donc
+  ecrire `f"{fiche['nom']}"`.
+
 ## [1.2.1] - 2026-12-30
 
 ### Securite

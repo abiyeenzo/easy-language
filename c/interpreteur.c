@@ -26,6 +26,7 @@
 #include "natifs_web.h"
 #include "natifs_json.h"
 #include "natifs_dessin.h"
+#include "natifs_son.h"
 #include "util.h"
 
 static HookInstruction hook_avant_instruction;
@@ -369,6 +370,7 @@ typedef enum {
     NATIF_RESEAU,
     NATIF_GUI,
     NATIF_DESSIN,
+    NATIF_SON,
     NATIF_TEXTE,
     NATIF_TEMPS,
     NATIF_WEB, NATIF_JSON,
@@ -384,6 +386,7 @@ static GroupeNatif groupe_natif(const char *nom) {
                  : natifs_reseau_est(nom) ? NATIF_RESEAU
                  : natifs_gui_est(nom) ? NATIF_GUI
                  : natifs_dessin_est(nom) ? NATIF_DESSIN
+                 : natifs_son_est(nom) ? NATIF_SON
                  : natifs_texte_est(nom) ? NATIF_TEXTE
                  : natifs_temps_est(nom) ? NATIF_TEMPS
                  : natifs_web_est(nom) ? NATIF_WEB
@@ -407,6 +410,7 @@ static int permis_en_protege(GroupeNatif groupe, const char *nom) {
         case NATIF_OS: return strcmp(nom, "horodatage") == 0 || strcmp(nom, "dormir") == 0;
         case NATIF_WEB: return strcmp(nom, "web_echapper") == 0;
         case NATIF_DESSIN: return strcmp(nom, "dessin_charger") != 0 && strcmp(nom, "dessin_enregistrer") != 0;
+        case NATIF_SON: return strcmp(nom, "son_charger") != 0;
         default: return 0;
     }
 }
@@ -430,6 +434,7 @@ static Valeur executer_native(GroupeNatif groupe, const char *nom, Valeur *args,
         case NATIF_RESEAU: return natifs_reseau_appeler(nom, args, nb, ligne);
         case NATIF_GUI: return natifs_gui_appeler(nom, args, nb, ligne);
         case NATIF_DESSIN: return natifs_dessin_appeler(nom, args, nb, ligne);
+        case NATIF_SON: return natifs_son_appeler(nom, args, nb, ligne);
         case NATIF_TEXTE: return natifs_texte_appeler(nom, args, nb, ligne);
         case NATIF_TEMPS: return natifs_temps_appeler(nom, args, nb, ligne);
         case NATIF_WEB: return natifs_web_appeler(nom, args, nb, ligne);

@@ -59,6 +59,13 @@ attendre "json" '{a: [1 -2.5 vrai rien], b: é} vrai' "$("$elg" b.elg 2>&1)"
 rm t.base; "$elg" b.elg > /dev/null
 printf '["ecrire", "am' >> t.base
 printf 'importe base\naffiche base.tout(base.ouvrir("t.base"), "amis")\n' > c.elg
+attendre "apostrophes" "12 l'ami }" "$(printf 'soit d = {"p": 12, %snom%s: "l%sami"}\naffiche f"{d[%sp%s]} {d["nom"]} {%s}%s}"\n' "'" "'" "'" "'" "'" "'" "'" > g.elg; "$elg" g.elg 2>&1)"
+attendre "apostrophe oubliee" "non terminee" "$(printf "affiche 'a\n" > g.elg; "$elg" g.elg 2>&1)"
+printf 'RIFF\050\000\000\000WAVEfmt \020\000\000\000\001\000\001\000\100\037\000\000\100\037\000\000\001\000\010\000data\004\000\000\000\200\300\200\100' > s.wav
+attendre "son" "fini" "$(printf 'importe son\nson.volume(0)\nson.jouer(son.charger("s.wav"))\nson.note("sib4" 0.02)\nson.effet("tir")\nson.attendre()\naffiche "fini"\n' > g.elg; "$elg" g.elg 2>&1)"
+attendre "son : pas un WAV" "ce n'est pas un fichier WAV" "$(printf 'importe son\nson.charger("g.elg")\n' > g.elg; "$elg" g.elg 2>&1)"
+attendre "son : note inconnue" "une note s'ecrit" "$(printf 'importe son\nson.note("dox" 1)\n' > g.elg; "$elg" g.elg 2>&1)"
+attendre "son protege" "interdit en mode protege" "$(printf 'importe son\nson.charger("s.wav")\n' > g.elg; "$elg" --protege g.elg 2>&1)"
 attendre "base coupee" '[{nom: Zoé, age: 21, id: 1} {id: 3}]' "$("$elg" c.elg 2>&1)"
 printf 'abime\n' >> t.base
 attendre "base abimee" 'est abime a la ligne' "$("$elg" c.elg 2>&1)"
@@ -124,6 +131,8 @@ if command -v python3 > /dev/null && command -v curl > /dev/null; then
     printf 'importe dessin\nfonction f():\n    dessin.enregistrer("x")\n' > depot/peintre.elg
     printf 'importe\302\240base\nfonction f():\n    retourne 1\n' > depot/insecable.elg
     printf 'importe web\n' > depot/net.elg
+    printf 'importe son\nfonction f():\n    son.charger("x")\n' > depot/chanteur.elg
+    printf "importe 'x.elg'\n" > depot/apostrophe.elg
     printf 'importe "x.elg"\n' > depot/autre.elg
     printf '<html>non' > depot/casse.elg
     python3 -c '
@@ -142,6 +151,8 @@ s.serve_forever()' > port &
     attendre "installer : internet" "utiliser le reseau" "$(echo n | "$elg" installer net 2>&1)"
     attendre "installer : images" "lire et modifier les fichiers" "$(echo n | "$elg" installer peintre 2>&1)"
     attendre "installer : espace insecable" "lire et modifier les fichiers" "$(echo n | "$elg" installer insecable 2>&1)"
+    attendre "installer : sons" "lire et modifier les fichiers" "$(echo n | "$elg" installer chanteur 2>&1)"
+    attendre "installer : apostrophes" "utiliser le reseau" "$(echo n | "$elg" installer apostrophe 2>&1)"
     attendre "installer : autre module" "utiliser le reseau" "$(echo n | "$elg" installer autre 2>&1)"
     attendre "installer : pas un module" "Erreur ligne 1" "$("$elg" installer casse 2>&1)"
     attendre "installer : absent" "page absente" "$("$elg" installer absent 2>&1)"

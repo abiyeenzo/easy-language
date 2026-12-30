@@ -42,6 +42,8 @@ Verifier 'base' (Lancer "importe base`nsoit b = base.ouvrir(`"$base`")`nbase.ajo
 
 Verifier 'fenetre de dessin' (Lancer "importe dessin`ndessin.ouvrir(`"Essai`" 200 100)`nsoit n = 0`ntantque dessin.montrer() alors:`n    dessin.effacer(`"bleu`")`n    n += 1`n    si n == 30 alors:`n        dessin.fermer()`naffiche `"images`" n") '^images 30$'
 
+Verifier 'son' (Lancer "importe son`nson.note(`"do`" 0.1)`nson.effet(`"tir`")`nson.attendre()`naffiche f`"{'fini'}`"") '^fini$'
+
 $jeu = Join-Path $travail 'jeu.elg'
 [IO.File]::WriteAllText($jeu, "importe math`naffiche `"seul`" math.racine(16) arguments()")
 & $easylang construire $jeu | Out-Null

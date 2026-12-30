@@ -1,0 +1,40 @@
+# Notes, effets et musique. Un son est joue pendant que le programme continue.
+#
+# importe son
+#
+# son.note("do" 0.5)
+# son.note("mi" 0.5)
+# son.effet("explosion")
+#
+# Notes : do re mi fa sol la si, avec # ou b, puis l'octave : "fa#", "sib",
+# "do4". Sans octave, c'est la 3, celle du la a 440. "silence" fait une pause.
+# Effets : "tir" "explosion" "piece" "saut" "perdu" "gagne" "clic".
+
+# Les notes se jouent l'une apres l'autre. La duree est en secondes.
+fonction note(nom duree):
+    natif.son_note(nom duree)
+
+fonction effet(nom):
+    natif.son_effet(nom)
+
+# Fichiers WAV : soit cri = son.charger("cri.wav") puis son.jouer(cri)
+fonction charger(chemin):
+    retourne natif.son_charger(chemin)
+
+fonction jouer(bruit):
+    natif.son_jouer(bruit)
+
+# Recommence sans fin, jusqu'a son.arreter()
+fonction boucle(bruit):
+    natif.son_boucle(bruit)
+
+# Attend la fin des notes et des sons, sauf ceux en boucle.
+fonction attendre():
+    natif.son_attendre()
+
+fonction arreter():
+    natif.son_arreter()
+
+# De 0 a 100.
+fonction volume(force):
+    natif.son_volume(force)

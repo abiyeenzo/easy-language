@@ -305,11 +305,11 @@ static void colorer_syntaxe(HWND edit) {
             definir_couleur(edit, debut, i, RGB(106, 153, 85));
             continue;
         }
-        if (c == L'"') {
+        if (c == L'"' || c == L'\'') {
             int debut = i;
             i++;
-            while (i < longueur && texte[i] != L'"' && texte[i] != L'\r') i++;
-            if (i < longueur && texte[i] == L'"') i++;
+            while (i < longueur && texte[i] != c && texte[i] != L'\r') i++;
+            if (i < longueur && texte[i] == c) i++;
             definir_couleur(edit, debut, i, RGB(206, 145, 120));
             continue;
         }

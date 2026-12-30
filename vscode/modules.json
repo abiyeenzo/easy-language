@@ -244,6 +244,51 @@
    }
   ]
  },
+ "son": {
+  "aide": "Notes, effets et fichiers WAV : note, effet, charger, jouer, boucle, attendre, arreter, volume.",
+  "fonctions": [
+   {
+    "nom": "note",
+    "appel": "son.note(nom duree)",
+    "aide": "Les notes se jouent l'une apres l'autre. La duree est en secondes."
+   },
+   {
+    "nom": "effet",
+    "appel": "son.effet(nom)",
+    "aide": ""
+   },
+   {
+    "nom": "charger",
+    "appel": "son.charger(chemin)",
+    "aide": "Fichiers WAV : soit cri = son.charger(\"cri.wav\") puis son.jouer(cri)"
+   },
+   {
+    "nom": "jouer",
+    "appel": "son.jouer(bruit)",
+    "aide": ""
+   },
+   {
+    "nom": "boucle",
+    "appel": "son.boucle(bruit)",
+    "aide": "Recommence sans fin, jusqu'a son.arreter()"
+   },
+   {
+    "nom": "attendre",
+    "appel": "son.attendre()",
+    "aide": "Attend la fin des notes et des sons, sauf ceux en boucle."
+   },
+   {
+    "nom": "arreter",
+    "appel": "son.arreter()",
+    "aide": ""
+   },
+   {
+    "nom": "volume",
+    "appel": "son.volume(force)",
+    "aide": "De 0 a 100."
+   }
+  ]
+ },
  "gui": {
   "aide": "Interface graphique (Windows uniquement) : boites de dialogue (message, question) et vraies fenetres/composants (creer, bouton, etiquette, champ_texte, sur_clic, executer).",
   "fonctions": [

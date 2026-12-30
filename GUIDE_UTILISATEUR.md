@@ -25,9 +25,10 @@ quelque chose pour voir. Vous ne pouvez rien casser.
 14. [Garder des informations](#14-garder-des-informations)
 15. [Les objets](#15-les-objets)
 16. [Dessiner et faire un jeu](#16-dessiner-et-faire-un-jeu)
-17. [Partager son programme](#17-partager-son-programme)
-18. [Au secours, ça ne marche pas](#18-au-secours-ça-ne-marche-pas)
-19. [Aide-mémoire](#19-aide-mémoire)
+17. [Ajouter du son](#17-ajouter-du-son)
+18. [Partager son programme](#18-partager-son-programme)
+19. [Au secours, ça ne marche pas](#19-au-secours-ça-ne-marche-pas)
+20. [Aide-mémoire](#20-aide-mémoire)
 
 ## 1. Installer
 
@@ -108,6 +109,7 @@ L'an prochain, Awa aura 21 ans
 ```
 
 - `soit` sert **une seule fois**, à la création. Ensuite, écrivez `age = 21`.
+- Un texte peut aussi s'écrire entre apostrophes : `'il dit "oui"'`.
 - Avec un `f` devant les guillemets, ce qui est entre `{ }` est remplacé par sa
   valeur.
 
@@ -343,6 +345,7 @@ BONJOUR
 | `gui` | fenêtres et boutons (Windows) |
 | `reseau` | connexions réseau directes |
 | `dessin` | dessins, images et jeux (chapitre 16) |
+| `son` | notes, effets et fichiers WAV (chapitre 17) |
 | `json` | lire et écrire du JSON |
 | `base` | garder des informations (chapitre 14) |
 
@@ -532,7 +535,37 @@ marron, cyan, ou un code comme `"#FF8800"`. Un jeu complet vous attend dans
 Les fenêtres s'ouvrent sous Windows et Linux. Dans la page « Essayer » du site,
 le dessin s'affiche mais le clavier n'est pas pris en compte.
 
-## 17. Partager son programme
+## 17. Ajouter du son
+
+```text
+importe son
+
+son.note("do" 0.5)
+son.note("mi" 0.5)
+son.note("sol" 1)
+son.effet("explosion")
+```
+
+Les notes se jouent **l'une après l'autre**, avec leur durée en secondes. Les
+effets partent tout de suite. Le programme n'attend pas : il continue pendant
+que le son se joue, ce qui est pratique dans un jeu.
+
+| Écrire | Effet |
+|---|---|
+| `son.note("fa#" 0.5)` | une note : do, ré, mi, fa, sol, la, si, avec `#` ou `b` |
+| `son.note("do4" 0.5)` | la même note plus aiguë (sans chiffre, c'est 3) |
+| `son.note("silence" 0.5)` | une pause dans la mélodie |
+| `son.effet("tir")` | un effet : tir, explosion, piece, saut, perdu, gagne, clic |
+| `soit s = son.charger("cri.wav")` puis `son.jouer(s)` | un fichier WAV |
+| `son.boucle(s)` | la musique de fond, sans fin |
+| `son.arreter()` | tout couper |
+| `son.attendre()` | attendre la fin des sons |
+| `son.volume(50)` | le volume, de 0 à 100 |
+
+Seuls les fichiers **WAV** sont acceptés, pas les MP3. Un air complet vous attend
+dans `exemples/jeux/musique.elg`.
+
+## 18. Partager son programme
 
 **Créer un programme autonome.** Vos amis n'ont pas besoin d'installer Easy
 Language :
@@ -557,7 +590,7 @@ easylang --protege jeu_recu.elg
 Attention, il protège pour un fichier `.elg`, pas pour un `.exe` que quelqu'un
 vous envoie.
 
-## 18. Au secours, ça ne marche pas
+## 19. Au secours, ça ne marche pas
 
 Lisez le message : il donne le **numéro de la ligne** et recopie la ligne en
 cause.
@@ -589,7 +622,7 @@ s'arrête à chaque ligne. En terminal : `easy_debogueur programme.elg`.
 | `br 12` | ne plus s'arrêter à la ligne 12 |
 | `q` | quitter |
 
-## 19. Aide-mémoire
+## 20. Aide-mémoire
 
 ```text
 affiche "texte" x                  montrer
