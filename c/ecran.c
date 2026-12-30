@@ -23,7 +23,6 @@ static void tout_relacher(void) {
 #if defined(_WIN32)
 #include <winsock2.h>
 #include <windows.h>
-#include <mmsystem.h>
 #include <windowsx.h>
 
 static HWND g_fenetre;
@@ -72,6 +71,14 @@ static LRESULT CALLBACK procedure(HWND f, UINT msg, WPARAM wp, LPARAM lp) {
     }
 }
 
+/* winmm.dll n'est prise que dans le dossier de Windows : liee au programme,
+   elle serait d'abord cherchee a cote de lui. */
+static void precision_horloge(void) {
+    HMODULE m = LoadLibraryExW(L"winmm.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    UINT(WINAPI *debut)(UINT) = m ? (UINT(WINAPI *)(UINT))(void *)GetProcAddress(m, "timeBeginPeriod") : NULL;
+    if (debut) debut(1);
+}
+
 const char *ecran_ouvrir(const char *titre, int largeur, int hauteur) {
     static int classe;
     HINSTANCE module = GetModuleHandleW(NULL);
@@ -84,7 +91,7 @@ const char *ecran_ouvrir(const char *titre, int largeur, int hauteur) {
         c.lpszClassName = L"EasyLanguageDessin";
         if (!RegisterClassW(&c)) return "impossible de creer la fenetre";
         classe = 1;
-        timeBeginPeriod(1);
+        precision_horloge();
     }
     wchar_t t[256];
     if (!MultiByteToWideChar(CP_UTF8, 0, titre, -1, t, 256)) wcscpy(t, L"Easy Language");

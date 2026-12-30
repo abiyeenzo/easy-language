@@ -100,6 +100,15 @@ attendre "dessin : pas un PNG" "ce n'est pas une image PNG" "$sortie"
 attendre "dessin : taille" 'de 1 a 4096' "$sortie"
 attendre "dessin protege" "'dessin_enregistrer' est interdit" "$("$elg" --protege dessin.elg 2>&1)"
 
+printf 'affiche 1\n' > court.elg
+"$elg" construire court.elg court > /dev/null
+python3 -c '
+d = bytearray(open("court", "rb").read())
+i = d.rindex(b"./court.elg")
+d[i:i + 11] = b"\0" * 11
+open("court", "wb").write(d)'
+attendre "programme abime" "ce programme est abime" "$(./court 2>&1)"
+
 # Installation de modules, depuis un depot local
 if command -v python3 > /dev/null && command -v curl > /dev/null; then
     mkdir depot

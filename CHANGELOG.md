@@ -9,6 +9,9 @@ Toutes les versions notables du projet sont documentees ici.
   fichiers ni a Internet, avec 512 Mo de memoire au plus.
 - `easylang construire jeu.elg` cree un programme autonome a partager, avec les
   modules qu'il importe. `--protege` l'enferme aussi dans le mode protege.
+- `easylang installer nom` ajoute un module dans `modules/`, et demande l'accord
+  s'il peut toucher aux fichiers ou a Internet.
+- Extension VS Code : couleurs, suggestions, modeles de code et bouton Lancer.
 - Classes et objets : `classe Chat(Animal):`, `soi.nom = nom`, `c.parler()`.
 - Module `dessin` : fenetre, formes, texte, images PNG, clavier et souris, sous
   Windows, sous Linux et (sans clavier) dans la page « Essayer ». Exemple :

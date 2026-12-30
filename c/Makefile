@@ -15,7 +15,7 @@ WINDRES = x86_64-w64-mingw32-windres
 # bibliotheques systeme uniquement sous Windows ; rien de supplementaire
 # n'est requis sous Linux (sockets POSIX et repli console dans la libc).
 # --stack : meme taille de pile que celle demandee sous Linux (erreur.c).
-WINLIBS = -static -lws2_32 -luser32 -lgdi32 -lwinmm -lshell32 -Wl,--stack,67108864
+WINLIBS = -static -lws2_32 -luser32 -lgdi32 -lshell32 -Wl,--stack,67108864
 
 .PHONY: all clean windows linux navigateur tests
 

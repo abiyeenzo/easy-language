@@ -85,7 +85,7 @@ int paquet_charger(void) {
         ajouter(cle, contenu, n);
     }
     free(donnees);
-    if (!complet || g_nb_entrees == 0) {
+    if (!complet || g_nb_entrees == 0 || strncmp(g_entrees[0].cle, "./", 2) != 0) {
         fprintf(stderr, "Erreur: ce programme est abime, il faut le telecharger ou le construire a nouveau\n");
         exit(1);
     }

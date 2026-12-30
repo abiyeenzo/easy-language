@@ -50,6 +50,9 @@ c/easylang --console           # console interactive
 c/easylang --version
 c/easylang --aide              # usage, ou lancé sans argument
 c/easylang --aide modules      # modules de la bibliotheque standard disponibles
+c/easylang --protege jeu.elg   # sans fichiers ni Internet, 512 Mo au plus
+c/easylang construire jeu.elg  # programme autonome (jeu.exe sous Windows)
+c/easylang installer [nom]     # modules du dossier modules/ de ce depot
 ```
 
 ## Editeur et debogueur
@@ -373,11 +376,6 @@ Deux anciennes limitations de cette section ont ete corrigees :
   affiche compte()   # 1
   affiche compte()   # 2
   ```
-  Techniquement : chaque `Environnement` compte ses references (une par
-  portee enfant, plus une par fonction qui l'a capture) et n'est recycle
-  que lorsqu'il n'est plus reference nulle part, au lieu d'etre detruit
-  inconditionnellement a la fin du bloc. Cout mesure : ~15-20% plus lent
-  sur de la recursion tres intensive (`fib(30)`) ; negligeable ailleurs.
 - **Ambiguite `3 -4`.** Un `-` precede d'une espace mais colle a
   l'operande suivant (aucune espace apres) marque desormais le debut
   d'un nouvel argument plutot qu'une continuation de l'expression
@@ -399,60 +397,25 @@ script qui verifie chaque fonctionnalite et affiche un bilan.
 
 ## Performance
 
-**Face a notre propre tout premier prototype** (le tres original
-interpreteur ecrit en Python, avant la reecriture complete en C) : sur
-`fib(30)` recursif, **~30x plus rapide** en temps reel (2min26s -> 4.9s),
-jusqu'a ~38x en temps CPU pur. Le gain vient surtout de la compilation
-native (pas d'interpretation bytecode, pas de typage dynamique par objet
-Python) ; les quelques routines en assembleur inline sur l'arithmetique
-entiere (`+ - * -unaire`) ne font que documenter une integration ASM
-reelle sur le chemin le plus emprunte, un `-O2` C fait deja aussi bien
-sur des operations aussi simples.
+Les fonctions et les boucles sont compilées pour une petite machine à registres
+(`c/machine.c`) : les variables y sont des cases numérotées, trouvées une fois
+pour toutes. Les blocs qui créent une fonction ou une classe, et `essaie`,
+restent exécutés par le parcours de l'arbre (`c/interpreteur.c`), qui sert aussi
+au débogueur.
 
-**Face a du vrai CPython** (3.13), sur `fib(30)` recursif (mesures sur
-cette machine de developpement, a prendre comme un ordre de grandeur) :
+Temps en secondes sur la même machine, à prendre comme un ordre de grandeur :
 
-| Version | fib(30) | Boucle simple (20M iterations) |
-|---|---|---|
-| Avant optimisation | ~1.0-1.2s | ~2.5s |
-| Apres reutilisation des environnements | ~0.7s | ~1.8s |
-| Apres cache de resolution (appels + variables) | **~0.22s** | **~1.5s** |
-| CPython 3.13 (reference) | ~0.09s | ~1.4s |
+| Programme | 1.1.1 | Maintenant | Python 3.14 |
+|---|---|---|---|
+| `fib(30)` récursif | 0,17 | 0,08 | 0,07 |
+| `pour`, 5 millions de tours | 0,23 | 0,09 | 0,13 |
+| `tantque`, 4 millions de tours | 0,25 | 0,10 | 0,16 |
 
-Sur la boucle simple, on est desormais dans le bruit de mesure par
-rapport a CPython. Sur `fib(30)`, l'ecart est tombe d'environ 8-10x a
-environ 2.5x. Honnetement : toujours plus lent que du vrai CPython sur
-de la recursion intensive, mais l'ecart s'est nettement resserre, sans
-rien casser (158 tests toujours au vert a chaque etape).
+## VS Code
 
-Deux optimisations ont fait le gros du travail :
-
-- **Reutilisation des environnements.** Chaque appel de fonction ou
-  entree de bloc (`si`, boucle) allouait et liberait un nouvel
-  environnement (jusqu'a 4 `malloc`/`free` par appel), un cout qui
-  dominait le temps d'execution sur du code recursif (visible en temps
-  systeme). Les environnements sont maintenant recycles via une pile de
-  reutilisation, et les noms de variables ne sont plus dupliques (ils
-  vivent deja aussi longtemps que le programme, dans l'arbre syntaxique).
-- **Cache de resolution sur les noeuds de l'arbre syntaxique.** Chaque
-  appel de fonction verifiait d'abord si le nom appelait une fonction
-  native, en parcourant sequentiellement toutes les tables de fonctions
-  natives (jusqu'a une soixantaine de comparaisons de chaines) avant de
-  chercher une fonction utilisateur : sur une fonction recursive comme
-  `fib`, ce parcours se repetait des millions de fois pour le meme site
-  d'appel, en pure perte. De meme, chaque acces a une variable remontait
-  la chaine des portees parentes avec une comparaison de chaines a
-  chaque niveau. Comme ces deux resolutions ne dependent que du code
-  (jamais de l'etat d'execution), leur resultat est maintenant mis en
-  cache directement sur le noeud d'AST concerne des la premiere
-  execution, et reutilise ensuite sans reparcourir quoi que ce soit.
-  Le cache est invalide-safe : toute incoherence retombe automatiquement
-  sur la recherche complete plutot que de retourner un mauvais resultat.
-
-La prochaine vraie piste pour aller plus loin serait de resoudre les
-variables a des emplacements fixes au moment du parsing plutot qu'a la
-premiere execution, ou de passer a un modele par bytecode plutot que
-tree-walking : un chantier plus consequent que les deux ci-dessus.
+Le dossier [`vscode/`](vscode/) contient une extension : couleurs, suggestions,
+modèles de code et bouton Lancer. `python3 vscode/construire.py` fabrique le
+fichier `.vsix` à installer.
 
 ## Distribution sous Windows
 
