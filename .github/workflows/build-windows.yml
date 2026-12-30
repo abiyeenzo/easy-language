@@ -89,6 +89,10 @@ jobs:
         shell: pwsh
         run: ./packaging/essai_editeur.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Captures "$PWD\captures"
 
+      - name: Ouvrir des fichiers pieges dans l'editeur
+        shell: pwsh
+        run: ./packaging/essai_pieges.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Garder "$PWD\captures\pieges" -Graine ${{ github.run_number }}
+
       - name: Verifier les exemples du guide
         shell: bash
         run: sh c/tests/verifier_guide.sh
