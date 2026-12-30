@@ -161,7 +161,7 @@ def donnees_structurees(meta, chemin, corps):
              "softwareVersion": VERSION, "dateModified": DATE, "isAccessibleForFree": True, "license": "https://opensource.org/license/mit",
              "downloadUrl": DEPOT + "/releases/latest/download/EasyLanguage-installateur.exe",
              "softwareHelp": {"@type": "CreativeWork", "url": URL + "documentation/"}, "image": URL + "assets/partage.jpg",
-             "author": {"@id": AUTEUR + "#person"}, "sameAs": DEPOT,
+             "author": {"@id": AUTEUR + "#person"}, "sameAs": [DEPOT, "https://apps.microsoft.com/detail/9PKF92TKK0R7"],
              "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}},
         ]
     if chemin:

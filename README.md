@@ -12,6 +12,10 @@ utilisateurs de l'éditeur/interpréteur installé, voir
 Pas de point-virgule, pas de virgule, pas d'accolade : les blocs sont
 délimités par indentation (comme en Python), après un `:`.
 
+Sous Windows, Easy Language s'installe depuis le
+[Microsoft Store](https://apps.microsoft.com/detail/9PKF92TKK0R7) ou avec
+l'installateur de la [dernière version](https://github.com/abiyeenzo/easy-language/releases/latest).
+
 ## Compilation
 
 ```
