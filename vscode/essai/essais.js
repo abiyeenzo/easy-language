@@ -33,9 +33,14 @@ exports.run = async () => {
   };
   const d = await vscode.workspace.openTextDocument(process.env.ELG);
   await vscode.window.showTextDocument(d);
-  await essai('extension installee', async () => { const x = vscode.extensions.getExtension('abiyeenzo.easy-language'); assert(x); await x.activate(); });
+  await essai('extension installee', async () => { const x = vscode.extensions.getExtension('abiye-enzo.easy-language'); assert(x); await x.activate(); });
   await essai('langage reconnu', () => assert.strictEqual(d.languageId, 'easylang'));
   await essai('programme lance', async () => assert.strictEqual(await lancer('easylang.lancer'), 0));
+  await essai('dix lancements de suite', async () => {
+    const codes = [];
+    for (let i = 0; i < 10; i++) codes.push(await lancer('easylang.lancer'));
+    assert(codes.every((c) => c === 0), codes.join(' '));
+  });
   await essai('mode protege', async () => assert.strictEqual(await lancer('easylang.proteger'), 0));
   await essai('modules proposes', async () => assert((await noms('importe ')).includes('math')));
   await essai('fonctions du module', async () => assert((await noms('importe math comme m\naffiche m.')).includes('racine')));
@@ -45,5 +50,6 @@ exports.run = async () => {
   await essai('faute signalee', async () => { await remplacer('afiche 1\n'); assert.notStrictEqual(await lancer('easylang.lancer'), 0); assert.strictEqual(fs.readFileSync(process.env.ELG, 'utf8'), 'afiche 1\n'); });
   await remplacer('importe math\naffiche math.racine(9)\n');
   await d.save();
+  if (echecs) console.log(fs.readFileSync(process.env.TRACE, 'utf8'));
   if (echecs) throw new Error(`${echecs} echec(s)`);
 };
