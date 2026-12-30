@@ -856,7 +856,10 @@ static void termine(DWORD code) {
         formater(g_etat_execution, 160, L"Programme créé");
         avis(K_VOIR_EXE, L"Voir le fichier", L"%s est prêt. Il se lance sans installer Easy Language.", nom_de(g_exe));
         arbre_relire();
-    } else if (!code) formater(g_etat_execution, 160, L"Terminé en %.1f s", duree);
+    } else if (!code) {
+        int dixiemes = (int)(duree * 10 + 0.5);
+        formater(g_etat_execution, 160, L"Terminé en %d,%d s", dixiemes / 10, dixiemes % 10);
+    }
     else {
         int ligne = 0, l = g_sortie.nb - 1;
         while (l >= 0 && !(ligne = ligne_erreur(&g_sortie, l))) l--;
@@ -2710,10 +2713,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE avant, PWSTR ligne, int montre
     int l = reglage_lire(L"L", 0), h = reglage_lire(L"H", 0);
     WINDOWPLACEMENT w = {.length = sizeof(w)};
     GetWindowPlacement(g_fenetre, &w);
-    if (l > 200 && h > 200) {
-        int x = reglage_lire(L"X", 0), y = reglage_lire(L"Y", 0);
-        w.rcNormalPosition = rc(x, y, l, h);
-    }
+    if (l > 200 && h > 200) w.rcNormalPosition = rc(reglage_lire(L"X", 0), reglage_lire(L"Y", 0), l, h);
+    else w.rcNormalPosition = rc((ecran.right - ecran.left - large) / 2, (ecran.bottom - ecran.top - haut) / 2, large, haut);
     w.showCmd = montrer == SW_SHOWNORMAL || montrer == SW_SHOWDEFAULT ? (reglage_lire(L"Agrandie", 0) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL) : (UINT)montrer;
     SetWindowPlacement(g_fenetre, &w);
     disposer();
