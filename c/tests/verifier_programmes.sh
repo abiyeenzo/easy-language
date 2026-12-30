@@ -64,6 +64,15 @@ printf 'importe base\nbase.ajouter(base.ouvrir("lien.base"), "t", {"a": 5})\n' >
 attendre "base : droits gardes" "-rw------- " "$(ls -l prive.base)"
 attendre "base : lien garde" "a: 5" "$(printf 'importe base\naffiche base.tout(base.ouvrir("prive.base"), "t")\n' > g.elg; [ -L lien.base ] && "$elg" g.elg 2>&1)"
 attendre "base : fichier voisin intact" "garde" "$(cat prive.base.tmp)"
+conseil() { printf '%b\n' "$2" > faute.elg; attendre "conseil : $1" "$3" "$("$elg" faute.elg 2>&1)"; }
+conseil "pour" 'pour i de 0 a 11 alors:\n    affiche i' "1 | pour i de 0 jusqua 11 alors:"
+conseil "si" 'if x = 3:\n    affiche x' "1 | si x == 3 alors:"
+conseil "for" 'for i in [1, 2]:\n    affiche i' "1 | pour chaque i dans [1, 2] alors:"
+conseil "guillemets" 'affiche « salut »' '1 | affiche "salut"'
+conseil "parenthese" 'affiche (1 + 2' "1 | affiche (1 + 2)"
+conseil "frappe" 'si vrai alros:\n    affiche 1' "1 | si vrai alors:"
+conseil "print" 'print("a")' "on ecrit 'affiche'"
+conseil "bloc" 'si vrai alors:\naffiche 1' "a decaler de 4 espaces"
 attendre "apostrophes" "12 l'ami }" "$(printf 'soit d = {"p": 12, %snom%s: "l%sami"}\naffiche f"{d[%sp%s]} {d["nom"]} {%s}%s}"\n' "'" "'" "'" "'" "'" "'" "'" > g.elg; "$elg" g.elg 2>&1)"
 attendre "apostrophe oubliee" "non terminee" "$(printf "affiche 'a\n" > g.elg; "$elg" g.elg 2>&1)"
 printf 'RIFF\050\000\000\000WAVEfmt \020\000\000\000\001\000\001\000\100\037\000\000\100\037\000\000\001\000\010\000data\004\000\000\000\200\300\200\100' > s.wav

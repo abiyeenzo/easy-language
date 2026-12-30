@@ -3,7 +3,7 @@ CFLAGS = -pthread -O3 -Wall -Wextra -std=gnu11 -fstack-protector-strong -D_FORTI
 LDFLAGS = -lm
 
 SRC_COMMUNS = lexer.c analyseur.c valeur.c memoire.c environnement.c symbole.c utf8.c \
-              erreur.c interpreteur.c util.c paquet.c machine.c \
+              erreur.c interpreteur.c util.c paquet.c machine.c conseil.c \
               natifs_math.c natifs_os.c natifs_reseau.c natifs_gui.c \
               natifs_texte.c natifs_temps.c natifs_web.c natifs_json.c natifs_dessin.c ecran.c png.c natifs_son.c sortie_son.c installer.c bibliotheque_index.c
 

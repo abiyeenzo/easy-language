@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "analyseur.h"
+#include "conseil.h"
 #include "erreur.h"
 #include "lexer.h"
 #include "memoire.h"
@@ -473,6 +474,8 @@ static void proposer(const char *nom, const char *candidat, const char **meilleu
 }
 
 _Noreturn void nom_inconnu(const char *debut, const char *nom, Environnement *env, int ligne) {
+    const char *francais = conseil_mot(nom, strlen(nom));
+    if (francais) erreur_levee_f(ligne, "%s: '%.100s' (en Easy Language, on ecrit '%s')", debut, nom, francais);
     const char *meilleur = NULL;
     int score = strlen(nom) <= 3 ? 2 : 3;
     for (Environnement *e = env; e; e = e->parent) {

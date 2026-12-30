@@ -38,6 +38,9 @@ Source *source_creer(const char *chemin, const char *texte, int systeme);
 /* Reprend au dernier Essai, ou affiche l'erreur et quitte (code 1).
    ligne <= 0 : ligne de l'instruction en cours. */
 _Noreturn void erreur_lever(int ligne, const char *msg);
+/* Erreur d'ecriture du programme : l'affichage propose une ligne corrigee. */
+_Noreturn void erreur_ecriture(int ligne, const char *msg);
+_Noreturn void erreur_ecriture_f(int ligne, const char *format, ...) __attribute__((format(printf, 2, 3)));
 _Noreturn void erreur_levee_f(int ligne, const char *format, ...) __attribute__((format(printf, 2, 3)));
 /* Affiche une erreur interceptee comme si elle ne l'avait pas ete. */
 void erreur_afficher(int ligne, const char *msg);

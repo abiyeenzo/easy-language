@@ -1,4 +1,5 @@
 #include "erreur.h"
+#include "conseil.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -57,7 +58,13 @@ void pile_epuisee(int ligne) {
     erreur_lever(ligne, "trop d'appels ou d'expressions imbriques (recursion infinie ?)");
 }
 
+/* Derniere erreur d'ecriture, pour ne conseiller que sur celle-la. */
+static Source *g_ecriture_source;
+static int g_ecriture_ligne;
+
 static void citer_ligne(Source *source, int ligne) {
+    int ecriture = g_ecriture_ligne == ligne && g_ecriture_source == source;
+    g_ecriture_ligne = 0;
     const char *p = source->texte;
     if (!p || ligne < 1) return;
     for (int i = 1; i < ligne; i++) {
@@ -68,6 +75,9 @@ static void citer_ligne(Source *source, int ligne) {
     while (*p == ' ') p++;
     int n = (int)strcspn(p, "\r\n");
     if (n > 0 && n <= 200) fprintf(stderr, "    %d | %.*s\n", ligne, n, p);
+    char *conseil = ecriture ? conseil_ligne(p, (size_t)n) : NULL;
+    if (conseil) fprintf(stderr, "Essayez plutot :\n    %d | %s\n", ligne, conseil);
+    free(conseil);
 }
 
 void erreur_afficher(int ligne, const char *msg) {
@@ -106,6 +116,21 @@ void erreur_lever(int ligne, const char *msg) {
     }
     erreur_afficher(ligne, msg);
     exit(1);
+}
+
+void erreur_ecriture(int ligne, const char *msg) {
+    g_ecriture_source = g_source;
+    g_ecriture_ligne = ligne;
+    erreur_lever(ligne, msg);
+}
+
+void erreur_ecriture_f(int ligne, const char *format, ...) {
+    char msg[512];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(msg, sizeof(msg), format, args);
+    va_end(args);
+    erreur_ecriture(ligne, msg);
 }
 
 void erreur_levee_f(int ligne, const char *format, ...) {

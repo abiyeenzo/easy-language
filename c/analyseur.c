@@ -50,7 +50,7 @@ static TypeJeton type_actuel(Analyseur *a) { return actuel(a)->type; }
 static Jeton avancer(Analyseur *a) { return a->jetons[a->position++]; }
 static int correspond(Analyseur *a, TypeJeton t) { return type_actuel(a) == t; }
 
-_Noreturn static void erreur_syntaxe(int ligne, const char *msg) { erreur_lever(ligne, msg); }
+_Noreturn static void erreur_syntaxe(int ligne, const char *msg) { erreur_ecriture(ligne, msg); }
 
 static const char *declarer(const char *nom) {
     symbole_de(nom)->declarations++;
@@ -389,7 +389,7 @@ static Noeud *instruction(Analyseur *a);
 static Noeud **bloc(Analyseur *a, int *nb_dehors) {
     attendre(a, T_NOUVELLE_LIGNE, "un bloc doit commencer sur une nouvelle ligne");
     ignorer_lignes_vides(a);
-    attendre(a, T_INDENT, "bloc indente attendu");
+    attendre(a, T_INDENT, "ligne a decaler de 4 espaces : elle fait partie du bloc ouvert au-dessus par ':'");
     Noeud **tab = NULL;
     int compte = 0, cap = 0;
     ignorer_lignes_vides(a);

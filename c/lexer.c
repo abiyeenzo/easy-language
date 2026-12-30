@@ -26,7 +26,7 @@ static const MotCle MOTS_CLES[] = {
 };
 #define NB_MOTS_CLES (sizeof(MOTS_CLES) / sizeof(MOTS_CLES[0]))
 
-_Noreturn static void erreur_lexicale(int ligne, const char *msg) { erreur_lever(ligne, msg); }
+_Noreturn static void erreur_lexicale(int ligne, const char *msg) { erreur_ecriture(ligne, msg); }
 
 static void ajouter(ListeJetons *l, Jeton j) {
     if (l->compte >= l->capacite) {
@@ -214,9 +214,9 @@ static void lire_symbole(Lexer *x) {
         else if (*p == '[') ouvrir(x, '[', ']');
         else if (*p == '{') ouvrir(x, '{', '}');
         else if (*p == ')' || *p == ']' || *p == '}') {
-            if (x->nb_ouverts == 0) erreur_levee_f(x->ligne, "'%c' sans ouverture correspondante", *p);
+            if (x->nb_ouverts == 0) erreur_ecriture_f(x->ligne, "'%c' sans ouverture correspondante", *p);
             if (x->ouverts[x->nb_ouverts - 1].attendu != *p) {
-                erreur_levee_f(x->ligne, "'%c' attendu mais '%c' trouve", x->ouverts[x->nb_ouverts - 1].attendu, *p);
+                erreur_ecriture_f(x->ligne, "'%c' attendu mais '%c' trouve", x->ouverts[x->nb_ouverts - 1].attendu, *p);
             }
             x->nb_ouverts--;
         }
@@ -231,8 +231,8 @@ static void lire_symbole(Lexer *x) {
         erreur_lexicale(x->ligne, "guillemet typographique : utiliser le guillemet droit \"");
     }
     if (code < 0) erreur_lexicale(x->ligne, "caractere illisible : le fichier doit etre enregistre en UTF-8");
-    if (code < 32 || code == 127) erreur_levee_f(x->ligne, "caractere de controle inattendu (code %d)", (int)code);
-    erreur_levee_f(x->ligne, "caractere inattendu: '%.*s'", k, p);
+    if (code < 32 || code == 127) erreur_ecriture_f(x->ligne, "caractere de controle inattendu (code %d)", (int)code);
+    erreur_ecriture_f(x->ligne, "caractere inattendu: '%.*s'", k, p);
 }
 
 /* Lit les jetons jusqu'a la fin de la ligne logique ; x->i reste sur le '\n'. */
@@ -270,7 +270,7 @@ static void lire_ligne_logique(Lexer *x) {
 
 static void verifier_fermetures(Lexer *x) {
     if (x->nb_ouverts > 0) {
-        erreur_levee_f(x->ouverts[x->nb_ouverts - 1].ligne, "'%c' jamais ferme", x->ouverts[x->nb_ouverts - 1].ouvrant);
+        erreur_ecriture_f(x->ouverts[x->nb_ouverts - 1].ligne, "'%c' jamais ferme", x->ouverts[x->nb_ouverts - 1].ouvrant);
     }
     free(x->ouverts);
 }
