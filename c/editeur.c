@@ -252,6 +252,7 @@ static const wchar_t *MOTS_CLES[] = {
     L"tantque", L"pour", L"de", L"jusqua", L"pas", L"chaque", L"dans",
     L"fonction", L"retourne", L"vrai", L"faux", L"rien",
     L"et", L"ou", L"non", L"arrete", L"continue", L"importe", L"comme",
+    L"essaie", L"attrape", L"classe",
     NULL,
 };
 

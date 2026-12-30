@@ -1,0 +1,24 @@
+# Affiche des lignes bien alignees en colonnes.
+#
+# tableau.afficher([["Nom", "Age"], ["Awa", 20], ["Zoe", 7]])
+
+fonction remplir(message largeur):
+    soit resultat = texte(message)
+    tantque longueur(resultat) < largeur alors:
+        resultat += " "
+    retourne resultat
+
+fonction afficher(lignes):
+    soit largeurs = []
+    pour chaque ligne dans lignes alors:
+        pour i de 0 jusqua longueur(ligne) - 1 alors:
+            soit taille = longueur(texte(ligne[i]))
+            si i >= longueur(largeurs) alors:
+                ajoute(largeurs, taille)
+            sinon si taille > largeurs[i] alors:
+                largeurs[i] = taille
+    pour chaque ligne dans lignes alors:
+        soit sortie = ""
+        pour i de 0 jusqua longueur(ligne) - 1 alors:
+            sortie += remplir(ligne[i], largeurs[i]) + "  "
+        affiche sortie

@@ -1,0 +1,52 @@
+{
+  "name": "easy-language",
+  "displayName": "Easy Language",
+  "description": "Couleurs, suggestions et bouton Lancer pour les programmes .elg",
+  "version": "1.2.0",
+  "publisher": "abiyeenzo",
+  "license": "MIT",
+  "icon": "icone.png",
+  "repository": { "type": "git", "url": "https://github.com/abiyeenzo/easy-language" },
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages", "Snippets"],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": "limited", "description": "Lancer un programme demande de faire confiance au dossier." },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "languages": [
+      { "id": "easylang", "aliases": ["Easy Language"], "extensions": [".elg"], "configuration": "./langage.json" }
+    ],
+    "grammars": [
+      { "language": "easylang", "scopeName": "source.elg", "path": "./syntaxes/elg.json" }
+    ],
+    "snippets": [
+      { "language": "easylang", "path": "./extraits.json" }
+    ],
+    "commands": [
+      { "command": "easylang.lancer", "title": "Lancer le programme", "category": "Easy Language", "icon": "$(play)", "enablement": "isWorkspaceTrusted" },
+      { "command": "easylang.proteger", "title": "Lancer en mode protégé (sans fichiers ni Internet)", "category": "Easy Language", "icon": "$(shield)", "enablement": "isWorkspaceTrusted" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "easylang.lancer", "when": "resourceLangId == easylang", "group": "1" },
+        { "command": "easylang.proteger", "when": "resourceLangId == easylang", "group": "2" }
+      ]
+    },
+    "keybindings": [
+      { "command": "easylang.lancer", "key": "f5", "when": "editorLangId == easylang && !inDebugMode" }
+    ],
+    "configuration": {
+      "title": "Easy Language",
+      "properties": {
+        "easylang.chemin": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Chemin complet du programme easylang. Vide : il est cherché tout seul."
+        }
+      }
+    }
+  }
+}

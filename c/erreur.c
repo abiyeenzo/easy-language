@@ -84,7 +84,8 @@ void erreur_afficher(int ligne, const char *msg) {
     for (Appel *a = appel; a; a = a->precedent) principale = a->source;
 
     if (source && source != principale) fprintf(stderr, "Erreur ligne %d de '%s': %s\n", ligne, source->chemin, msg);
-    else fprintf(stderr, "Erreur ligne %d: %s\n", ligne, msg);
+    else if (ligne > 0) fprintf(stderr, "Erreur ligne %d: %s\n", ligne, msg);
+    else fprintf(stderr, "Erreur: %s\n", msg);
     if (source) citer_ligne(source, ligne);
 
     int n = 0;

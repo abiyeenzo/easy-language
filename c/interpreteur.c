@@ -405,6 +405,13 @@ static int permis_en_protege(GroupeNatif groupe, const char *nom) {
     }
 }
 
+int interpreteur_acces(const char *nom) {
+    nom = symbole_interner(nom, strlen(nom));
+    GroupeNatif groupe = groupe_natif(nom);
+    if (groupe == NATIF_AUCUN || permis_en_protege(groupe, nom)) return 0;
+    return groupe == NATIF_WEB || groupe == NATIF_RESEAU ? ACCES_INTERNET : ACCES_FICHIERS;
+}
+
 static Valeur executer_native(GroupeNatif groupe, const char *nom, Valeur *args, int nb, int ligne) {
     if (g_protege && !permis_en_protege(groupe, nom)) {
         erreur_levee_f(ligne, "'%s' est interdit en mode protege", nom);

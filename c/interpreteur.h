@@ -50,4 +50,9 @@ int64_t interpreteur_reel_vers_entier(double d, int ligne);
    V_FONCTION. */
 Valeur interpreteur_appeler(Valeur fonction, Valeur *args, int nb_args, int ligne);
 
+/* Ce qu'une fonction native permet et que le mode protege interdit. */
+#define ACCES_FICHIERS 1
+#define ACCES_INTERNET 2
+int interpreteur_acces(const char *nom);
+
 #endif

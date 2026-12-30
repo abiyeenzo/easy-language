@@ -6,6 +6,7 @@
 #include "analyseur.h"
 #include "bibliotheque_index.h"
 #include "erreur.h"
+#include "installer.h"
 #include "interpreteur.h"
 #include "lexer.h"
 #include "memoire.h"
@@ -20,6 +21,7 @@ static void afficher_aide(const char *programme) {
     printf("  %s <fichier.elg> [...]  execute un script (la suite va dans arguments())\n", programme);
     printf("  %s --protege <fichier>  sans acces aux fichiers ni a Internet\n", programme);
     printf("  %s construire <fichier> [sortie] [--protege]\n", programme);
+    printf("  %s installer [module]      ajoute un module dans modules/\n", programme);
     printf("                          cree un programme a partager\n");
     printf("  %s --console            console interactive\n", programme);
     printf("  %s --version, -v        affiche la version\n", programme);
@@ -164,6 +166,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (strcmp(argv[1], "construire") == 0) return construire(argc, argv);
+    if (strcmp(argv[1], "installer") == 0) return installer(argc, argv);
     int debut = 1;
     if (strcmp(argv[1], "--protege") == 0 && argc > 2) {
         interpreteur_proteger();

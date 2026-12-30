@@ -1,0 +1,39 @@
+{
+  "name": "Easy Language",
+  "scopeName": "source.elg",
+  "patterns": [{ "include": "#tout" }],
+  "repository": {
+    "tout": {
+      "patterns": [
+        { "name": "comment.line.number-sign.elg", "match": "#.*$" },
+        {
+          "name": "string.quoted.double.elg", "begin": "\\bf(\")", "end": "\"|$",
+          "patterns": [
+            { "include": "#echappement" },
+            { "name": "constant.character.escape.elg", "match": "\\{\\{|\\}\\}" },
+            { "name": "meta.embedded.elg", "begin": "\\{", "end": "\\}|(?=\"|$)", "patterns": [{ "include": "#code" }] }
+          ]
+        },
+        { "name": "string.quoted.double.elg", "begin": "\"", "end": "\"|$", "patterns": [{ "include": "#echappement" }] },
+        { "include": "#code" }
+      ]
+    },
+    "echappement": { "name": "constant.character.escape.elg", "match": "\\\\." },
+    "code": {
+      "patterns": [
+        {
+          "match": "\\b(fonction|classe)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": { "1": { "name": "storage.type.elg" }, "2": { "name": "entity.name.function.elg" } }
+        },
+        { "name": "keyword.control.elg", "match": "\\b(si|alors|sinon|tantque|pour|de|jusqua|pas|chaque|dans|retourne|arrete|continue|importe|comme|essaie|attrape)\\b" },
+        { "name": "keyword.other.elg", "match": "\\b(soit|affiche|demande)\\b" },
+        { "name": "keyword.operator.logical.elg", "match": "\\b(et|ou|non)\\b" },
+        { "name": "constant.language.elg", "match": "\\b(vrai|faux|rien)\\b" },
+        { "name": "variable.language.elg", "match": "\\bsoi\\b" },
+        { "name": "constant.numeric.elg", "match": "\\b\\d+(\\.\\d+)?([eE][+-]?\\d+)?\\b" },
+        { "name": "entity.name.function.elg", "match": "[\\p{L}_][\\p{L}\\p{N}_]*(?=\\()" },
+        { "name": "keyword.operator.elg", "match": "[-+*/%]=?|[<>=!]=|[<>=]" }
+      ]
+    }
+  }
+}
