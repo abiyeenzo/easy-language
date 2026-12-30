@@ -9,6 +9,8 @@ Add-Type -Namespace Win -Name Api -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr f, out R r);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr f, System.Text.StringBuilder s, int n);
 [DllImport("user32.dll")] public static extern void mouse_event(uint quoi, int x, int y, int molette, IntPtr plus);
 '@
 [void][Win.Api]::SetProcessDPIAware()
@@ -50,6 +52,16 @@ function Capturer($nom) {
 function Attendre($condition, $secondes = 10) {
     for ($i = 0; $i -lt $secondes * 5; $i++) { if (& $condition) { return $true }; Start-Sleep -Milliseconds 200 }
     $false
+}
+
+# Les boites de Windows ont la classe #32770 ; leur delai d'ouverture varie.
+function AttendreBoite {
+    $debut = Get-Date
+    $classe = [Text.StringBuilder]::new(64)
+    $vue = Attendre { [void][Win.Api]::GetClassNameW([Win.Api]::GetForegroundWindow(), $classe, 64); "$classe" -eq '#32770' } 30
+    Write-Host "       boite : $vue apres $([int]((Get-Date) - $debut).TotalMilliseconds) ms (devant : $classe)"
+    Start-Sleep -Milliseconds 800
+    $vue
 }
 
 function Ouvrir($nom, $code) {
@@ -131,7 +143,8 @@ Touches '+{F5}' 1200
 Verifier 'debogueur arrete' @(Get-Process easy_debogueur -ErrorAction SilentlyContinue).Count '0'
 
 Ouvrir 'cadeau.elg' "affiche `"Bonjour`" 6 * 7`n"
-Touches '^+b' 2500
+Touches '^+b'
+Verifier 'boite de creation' (AttendreBoite) 'True'
 Capturer '10-creer'
 Touches '{ENTER}'
 $cadeau = Join-Path $travail 'cadeau.exe'
