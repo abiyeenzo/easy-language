@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "erreur.h"
 #include "memoire.h"
@@ -11,9 +12,13 @@
 
 #define PROFONDEUR_MAX 1000
 
-static Texte *texte_allouer(size_t octets) {
-    Texte *t = memoire_objet(O_TEXTE, sizeof(Texte) + octets + 1);
-    t->octets = octets;
+static Texte *texte_reserver(size_t octets, size_t capacite) {
+    if (capacite > TEXTE_MAX) capacite = TEXTE_MAX;
+    if (octets > capacite) erreur_lever(0, "texte trop long");
+    Texte *t = memoire_objet(O_TEXTE, sizeof(Texte) + capacite + 1);
+    t->octets = (uint32_t)octets;
+    t->capacite = (uint32_t)capacite;
+    t->hachage = 0;
     t->donnees[octets] = '\0';
     return t;
 }
@@ -25,10 +30,32 @@ static Valeur texte_vers_valeur(Texte *t) {
     return v;
 }
 
-Valeur valeur_texte_n(const char *s, size_t octets) {
+static Texte *texte_allouer(size_t octets) { return texte_reserver(octets, octets); }
+
+/* Texte vide et caracteres ASCII : un seul exemplaire de chacun. */
+static Valeur texte_court(int c) {
+    static Valeur courts[129];
+    if (courts[c + 1].type != V_TEXTE) {
+        char s = (char)c;
+        courts[c + 1] = valeur_texte_permanent(&s, c < 0 ? 0 : 1);
+    }
+    return courts[c + 1];
+}
+
+Valeur valeur_texte_ascii(const char *s, size_t octets) {
+    if (octets <= 1) return texte_court(octets ? s[0] : -1);
     Texte *t = texte_allouer(octets);
     memcpy(t->donnees, s, octets);
-    t->caracteres = utf8_compter(s, octets);
+    t->caracteres = (uint32_t)octets;
+    return texte_vers_valeur(t);
+}
+
+Valeur valeur_texte_n(const char *s, size_t octets) {
+    if (octets == 0) return texte_court(-1);
+    if (octets == 1 && (unsigned char)s[0] < 0x80) return texte_court(s[0]);
+    Texte *t = texte_allouer(octets);
+    memcpy(t->donnees, s, octets);
+    t->caracteres = (uint32_t)utf8_compter(s, octets);
     return texte_vers_valeur(t);
 }
 
@@ -60,10 +87,10 @@ Valeur valeur_texte_permanent(const char *s, size_t octets) {
     memset(t, 0, sizeof(Texte));
     t->objet.type = O_TEXTE;
     t->objet.permanent = 1;
-    t->octets = octets;
+    t->octets = t->capacite = (uint32_t)octets;
     memcpy(t->donnees, s, octets);
     t->donnees[octets] = '\0';
-    t->caracteres = utf8_compter(s, octets);
+    t->caracteres = (uint32_t)utf8_compter(s, octets);
     return texte_vers_valeur(t);
 }
 
@@ -74,7 +101,59 @@ Valeur valeur_texte_concat(const char *a, size_t la, size_t ca, const char *b, s
     memcpy(t->donnees + la, b, lb);
     /* un caractere peut etre coupe en deux entre a et b */
     int coupe = lb > 0 && ((unsigned char)b[0] & 0xC0) == 0x80;
-    t->caracteres = coupe ? utf8_compter(t->donnees, la + lb) : ca + cb;
+    t->caracteres = (uint32_t)(coupe ? utf8_compter(t->donnees, la + lb) : ca + cb);
+    return texte_vers_valeur(t);
+}
+
+Valeur valeur_texte_tampon(void) {
+    Texte *t = texte_reserver(0, 40);
+    t->caracteres = 0;
+    t->objet.seul = 1;
+    return texte_vers_valeur(t);
+}
+
+int entier_ecrire(int64_t n, char dehors[24]) {
+    char chiffres[24];
+    int k = 0, i = 0;
+    uint64_t x = n < 0 ? 0 - (uint64_t)n : (uint64_t)n;
+    do { chiffres[k++] = (char)('0' + x % 10); x /= 10; } while (x);
+    if (n < 0) dehors[i++] = '-';
+    while (k) dehors[i++] = chiffres[--k];
+    return i;
+}
+
+Valeur texte_joindre(Valeur g, Valeur d) {
+    char court[24], *libre = NULL;
+    const char *b;
+    size_t lb, cb;
+    if (d.type == V_TEXTE) {
+        b = d.comme.texte;
+        lb = texte_entete(b)->octets;
+        cb = texte_entete(b)->caracteres;
+    } else if (d.type == V_ENTIER) {
+        b = court;
+        lb = cb = (size_t)entier_ecrire(d.comme.entier, court);
+    } else {
+        b = libre = valeur_formater(d);
+        lb = strlen(b);
+        cb = utf8_compter(b, lb);
+    }
+    Texte *t = texte_entete(g.comme.texte);
+    size_t la = t->octets, ca = t->caracteres;
+    if (!t->objet.seul || t->capacite - la < lb) {
+        Texte *neuf = texte_reserver(la + lb, t->objet.seul ? (la + lb) * 2 : la + lb + 16);
+        memcpy(neuf->donnees, t->donnees, la);
+        neuf->objet.seul = 1;
+        t = neuf;
+    }
+    memcpy(t->donnees + la, b, lb);
+    t->donnees[la + lb] = '\0';
+    t->octets = (uint32_t)(la + lb);
+    t->hachage = 0;
+    int coupe = lb > 0 && ((unsigned char)b[0] & 0xC0) == 0x80;
+    if (coupe) texte_oublier_position();
+    t->caracteres = (uint32_t)(coupe ? utf8_compter(t->donnees, la + lb) : ca + cb);
+    free(libre);
     return texte_vers_valeur(t);
 }
 
@@ -83,6 +162,7 @@ Valeur valeur_liste_vide(void) {
     l->elements = NULL;
     l->compte = 0;
     l->capacite = 0;
+    l->perdus = 0;
     Valeur v;
     v.type = V_LISTE;
     v.comme.liste = l;
@@ -115,8 +195,8 @@ void membres_definir(Membres *m, const char *nom, Valeur v) {
     if (existant) { *existant = v; return; }
     if (m->compte >= m->capacite) {
         int capacite = m->capacite ? m->capacite * 2 : 4;
-        m->noms = memoire_reallouer(m->noms, sizeof(char *) * (size_t)capacite);
-        m->valeurs = memoire_reallouer(m->valeurs, sizeof(Valeur) * (size_t)capacite);
+        m->noms = memoire_agrandir(m->noms, sizeof(char *) * (size_t)m->capacite, sizeof(char *) * (size_t)capacite);
+        m->valeurs = memoire_agrandir(m->valeurs, sizeof(Valeur) * (size_t)m->capacite, sizeof(Valeur) * (size_t)capacite);
         memoire_compter((long long)(sizeof(char *) + sizeof(Valeur)) * (capacite - m->capacite));
         m->capacite = capacite;
     }
@@ -208,10 +288,7 @@ static int egales(Valeur a, Valeur b, int profondeur) {
     switch (a.type) {
         case V_RIEN: return 1;
         case V_BOOLEEN: return a.comme.booleen == b.comme.booleen;
-        case V_TEXTE: {
-            Texte *ta = texte_entete(a.comme.texte), *tb = texte_entete(b.comme.texte);
-            return ta->octets == tb->octets && memcmp(ta->donnees, tb->donnees, ta->octets) == 0;
-        }
+        case V_TEXTE: return textes_egaux(a.comme.texte, b.comme.texte);
         case V_LISTE: {
             Liste *la = a.comme.liste, *lb = b.comme.liste;
             if (la == lb) return 1;
@@ -258,16 +335,32 @@ static void tampon_ajouter(Tampon *t, const char *s, size_t n) {
 
 static void tampon_texte(Tampon *t, const char *s) { tampon_ajouter(t, s, strlen(s)); }
 
+/* Ecrit comme %.15g un nombre d'au plus 4 decimales. Un produit entier par
+   10000, sous 10^15, garantit que ces decimales sont les bonnes. */
+static int reel_simple(double x, char *dehors) {
+    double y = x * 10000.0;
+    if (!(y > -1e15 && y < 1e15) || y != (double)(int64_t)y || (x == 0.0 && signbit(x))) return 0;
+    int64_t m = (int64_t)y;
+    if (m < 0) { *dehors++ = '-'; m = -m; }
+    int n = entier_ecrire(m / 10000, dehors), reste = (int)(m % 10000);
+    if (reste) {
+        dehors[n++] = '.';
+        for (int d = 1000; reste; reste %= d, d /= 10) dehors[n++] = (char)('0' + reste / d);
+    }
+    dehors[n] = '\0';
+    return 1;
+}
+
 static void formater(Tampon *t, Valeur v, int profondeur) {
     char court[64];
     switch (v.type) {
         case V_RIEN: tampon_texte(t, "rien"); return;
         case V_BOOLEEN: tampon_texte(t, v.comme.booleen ? "vrai" : "faux"); return;
         case V_ENTIER:
-            snprintf(court, sizeof(court), "%lld", (long long)v.comme.entier);
-            tampon_texte(t, court);
+            tampon_ajouter(t, court, (size_t)entier_ecrire(v.comme.entier, court));
             return;
         case V_REEL:
+            if (reel_simple(v.comme.reel, court)) { tampon_texte(t, court); return; }
             if (isnan(v.comme.reel)) snprintf(court, sizeof(court), "indefini");
             else if (isinf(v.comme.reel)) snprintf(court, sizeof(court), "%s", v.comme.reel > 0 ? "infini" : "-infini");
             /* 15 chiffres : tout ce qu'un double garantit, sans le bruit binaire
@@ -331,14 +424,40 @@ char *valeur_formater(Valeur v) {
 
 /* --- listes --- */
 
-void liste_ajoute(Liste *liste, Valeur v) {
-    if (liste->compte >= liste->capacite) {
-        if (liste->capacite > (1 << 28)) erreur_lever(0, "liste trop grande");
-        int nouvelle = liste->capacite ? liste->capacite * 2 : 4;
-        liste->elements = memoire_reallouer(liste->elements, sizeof(Valeur) * (size_t)nouvelle);
-        memoire_compter((long long)sizeof(Valeur) * (nouvelle - liste->capacite));
-        liste->capacite = nouvelle;
+void liste_reserver(Liste *liste, int nb) {
+    if (nb <= liste->capacite - liste->compte) return;
+    if (liste->perdus) { /* reprend d'abord la place laissee devant */
+        int perdus = liste->perdus, assez = perdus >= liste->compte / 2;
+        memmove(liste->elements - perdus, liste->elements, sizeof(Valeur) * (size_t)liste->compte);
+        liste->elements -= perdus;
+        liste->capacite += perdus;
+        liste->perdus = 0;
+        if (assez && nb <= liste->capacite - liste->compte) return;
     }
+    if (nb > (1 << 29) - liste->compte) erreur_lever(0, "liste trop grande");
+    int nouvelle = liste->capacite ? liste->capacite * 2 : 4;
+    if (nouvelle < liste->compte + nb) nouvelle = liste->compte + nb;
+    liste->elements = memoire_agrandir(liste->elements, sizeof(Valeur) * (size_t)liste->capacite, sizeof(Valeur) * (size_t)nouvelle);
+    memoire_compter((long long)sizeof(Valeur) * (nouvelle - liste->capacite));
+    liste->capacite = nouvelle;
+}
+
+Valeur liste_retirer(Liste *l, int i) {
+    Valeur retiree = l->elements[i];
+    if (i < l->compte / 2) {
+        memmove(l->elements + 1, l->elements, sizeof(Valeur) * (size_t)i);
+        l->elements++;
+        l->perdus++;
+        l->capacite--;
+    } else {
+        memmove(l->elements + i, l->elements + i + 1, sizeof(Valeur) * (size_t)(l->compte - i - 1));
+    }
+    l->compte--;
+    return retiree;
+}
+
+void liste_ajoute(Liste *liste, Valeur v) {
+    if (liste->compte >= liste->capacite) liste_reserver(liste, 1);
     liste->elements[liste->compte++] = v;
 }
 
@@ -348,27 +467,53 @@ int dico_cle_valide(Valeur cle) {
     return cle.type == V_TEXTE || cle.type == V_ENTIER || cle.type == V_BOOLEEN;
 }
 
-static uint32_t hacher(Valeur cle) {
-    if (cle.type == V_TEXTE) {
-        uint32_t h = 2166136261u;
-        size_t n = texte_entete(cle.comme.texte)->octets;
-        for (size_t i = 0; i < n; i++) h = (h ^ (unsigned char)cle.comme.texte[i]) * 16777619u;
-        return h;
+/* Change a chaque lancement : des cles choisies pour se telescoper ne le
+   restent pas. L'ordre d'un dictionnaire n'en depend pas. */
+static uint64_t graine(void) {
+    static uint64_t g = 0;
+    if (!g) g = ((uint64_t)time(NULL) * 0x9e3779b97f4a7c15ull ^ (uint64_t)(uintptr_t)&g ^ ((uint64_t)clock() << 40)) | 1;
+    return g;
+}
+
+static uint32_t hacher_texte(Texte *t) {
+    if (t->hachage) return t->hachage;
+    const char *s = t->donnees;
+    size_t n = t->octets;
+    uint64_t h = graine() ^ n, x;
+    for (; n >= 8; s += 8, n -= 8) {
+        memcpy(&x, s, 8);
+        h = (h ^ x) * 0xbf58476d1ce4e5b9ull;
+        h ^= h >> 32;
     }
-    uint64_t x = cle.type == V_ENTIER ? (uint64_t)cle.comme.entier : (uint64_t)cle.comme.booleen + 0x9e3779b9u;
-    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
-    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
-    return (uint32_t)(x ^ (x >> 31));
+    x = 0;
+    memcpy(&x, s, n);
+    h = (h ^ x) * 0x94d049bb133111ebull;
+    h ^= h >> 32;
+    t->hachage = (uint32_t)h ? (uint32_t)h : 1;
+    return t->hachage;
+}
+
+/* Des entiers qui se suivent restent voisins dans la table. */
+static inline uint32_t hacher(Valeur cle) {
+    if (cle.type == V_TEXTE) return hacher_texte(texte_entete(cle.comme.texte));
+    uint64_t x = cle.type == V_ENTIER ? (uint64_t)cle.comme.entier : (uint64_t)cle.comme.booleen;
+    return (uint32_t)x + (uint32_t)(x >> 32) * 0x9e3779b1u;
+}
+
+static inline int cles_egales(Valeur a, Valeur b) {
+    if (a.type != b.type) return 0;
+    if (a.type == V_TEXTE) return textes_egaux(a.comme.texte, b.comme.texte);
+    return a.type == V_ENTIER ? a.comme.entier == b.comme.entier : a.comme.booleen == b.comme.booleen;
 }
 
 /* Position dans index : celle de la cle, ou la premiere case libre. */
-static int position_index(Dico *d, Valeur cle, uint32_t h) {
-    uint32_t masque = (uint32_t)d->taille_index - 1;
-    uint32_t i = h & masque;
+static inline int position_index(Dico *d, Valeur cle, uint32_t h) {
+    uint32_t masque = (uint32_t)d->taille_index - 1, i = h & masque, reste = h;
     while (d->index[i] >= 0) {
         EntreeDico *e = &d->entrees[d->index[i]];
-        if (e->presente && e->hachage == h && egales(e->cle, cle, 0)) break;
-        i = (i + 1) & masque;
+        if (e->hachage == h && e->presente && cles_egales(e->cle, cle)) break;
+        reste >>= 5; /* fait intervenir tous les bits, puis visite chaque case */
+        i = (i * 5 + reste + 1) & masque;
     }
     return (int)i;
 }
@@ -384,12 +529,13 @@ static void dico_reconstruire(Dico *d) {
     int capacite = 8;
     while (capacite < d->compte * 2) capacite *= 2;
     long long avant = (long long)d->capacite * (long long)sizeof(EntreeDico) + (long long)d->taille_index * (long long)sizeof(int);
-    d->entrees = memoire_reallouer(d->entrees, sizeof(EntreeDico) * (size_t)capacite);
+    d->entrees = memoire_agrandir(d->entrees, sizeof(EntreeDico) * (size_t)d->capacite, sizeof(EntreeDico) * (size_t)capacite);
     d->capacite = capacite;
+    memoire_rendre(d->index, sizeof(int) * (size_t)d->taille_index);
     d->taille_index = capacite * 2;
-    d->index = memoire_reallouer(d->index, sizeof(int) * (size_t)d->taille_index);
+    d->index = memoire_bloc(sizeof(int) * (size_t)d->taille_index);
     memoire_compter((long long)capacite * (long long)sizeof(EntreeDico) + (long long)d->taille_index * (long long)sizeof(int) - avant);
-    for (int i = 0; i < d->taille_index; i++) d->index[i] = -1;
+    memset(d->index, 0xFF, sizeof(int) * (size_t)d->taille_index);
     for (int i = 0; i < d->utilisees; i++) {
         d->index[position_index(d, d->entrees[i].cle, d->entrees[i].hachage)] = i;
     }

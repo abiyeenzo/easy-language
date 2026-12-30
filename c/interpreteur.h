@@ -55,4 +55,8 @@ Valeur interpreteur_appeler(Valeur fonction, Valeur *args, int nb_args, int lign
 #define ACCES_INTERNET 2
 int interpreteur_acces(const char *nom);
 
+/* strcmp seulement si la premiere lettre convient : les natifs se cherchent en
+   file. */
+#define NOM_EST(nom, attendu) ((nom)[0] == (attendu)[0] && strcmp(nom, attendu) == 0)
+
 #endif

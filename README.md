@@ -399,17 +399,25 @@ script qui verifie chaque fonctionnalite et affiche un bilan.
 
 Les fonctions et les boucles sont compilées pour une petite machine à registres
 (`c/machine.c`) : les variables y sont des cases numérotées, trouvées une fois
-pour toutes. Les blocs qui créent une fonction ou une classe, et `essaie`,
-restent exécutés par le parcours de l'arbre (`c/interpreteur.c`), qui sert aussi
-au débogueur.
+pour toutes, et un appel de fonction n'y repasse pas par le C. Les blocs qui
+créent une fonction ou une classe restent exécutés par le parcours de l'arbre
+(`c/interpreteur.c`), qui sert aussi au débogueur.
 
-Temps en secondes sur la même machine, à prendre comme un ordre de grandeur :
+Temps en secondes, démarrage compris, sur la même machine :
 
 | Programme | 1.1.1 | Maintenant | Python 3.14 |
 |---|---|---|---|
-| `fib(30)` récursif | 0,17 | 0,08 | 0,07 |
-| `pour`, 5 millions de tours | 0,23 | 0,09 | 0,13 |
-| `tantque`, 4 millions de tours | 0,25 | 0,10 | 0,16 |
+| `fib(32)` récursif | 0,47 | 0,14 | 0,20 |
+| `pour`, 5 millions de tours | 0,18 | 0,07 | 0,29 |
+| `tantque`, 4 millions de tours | 0,24 | 0,05 | 0,31 |
+| Tri à bulles, 1 800 nombres | 0,19 | 0,04 | 0,10 |
+| Mandelbrot, 200 x 200 | 0,19 | 0,04 | 0,10 |
+| Compter des mots, 2 millions | 0,30 | 0,06 | 0,17 |
+| Un million de `f"..."` | 0,37 | 0,07 | 0,18 |
+| Trier 500 000 nombres | 0,12 | 0,09 | 0,23 |
+
+Ce sont des petits programmes : ils comparent les langages eux-mêmes, pas des
+bibliothèques de calcul comme NumPy.
 
 ## VS Code
 

@@ -13,6 +13,12 @@ void *memoire_allouer(size_t taille);
 void *memoire_reallouer(void *p, size_t taille);
 char *memoire_dupliquer(const char *s);
 
+/* Petits blocs, ranges par taille et reutilises sans repasser par malloc. La
+   taille est a redonner en rendant le bloc. */
+void *memoire_bloc(size_t taille);
+void memoire_rendre(void *p, size_t taille);
+void *memoire_agrandir(void *p, size_t avant, size_t apres);
+
 void *memoire_objet(TypeObjet type, size_t taille);
 /* Declare la croissance (ou la reduction) des tableaux internes d'un objet. */
 void memoire_compter(long long octets);

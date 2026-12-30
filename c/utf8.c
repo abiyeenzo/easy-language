@@ -1,5 +1,7 @@
 #include "utf8.h"
 
+#include <string.h>
+
 int utf8_lire(const char *s, size_t n, int32_t *code) {
     const unsigned char *p = (const unsigned char *)s;
     if (p[0] < 0x80) { *code = p[0]; return 1; }
@@ -32,7 +34,13 @@ int utf8_ecrire(int32_t c, char d[4]) {
 }
 
 size_t utf8_compter(const char *s, size_t n) {
-    size_t i = 0, compte = 0;
+    size_t i = 0, compte;
+    uint64_t bloc;
+    for (; i + 8 <= n; i += 8) {
+        memcpy(&bloc, s + i, 8);
+        if (bloc & 0x8080808080808080ull) break;
+    }
+    compte = i;
     while (i < n) {
         if ((unsigned char)s[i] < 0x80) { i++; compte++; continue; }
         int32_t c;
