@@ -2,6 +2,16 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [1.2.7] - 2026-12-30
+
+### Securite
+- Un programme qui remplacait `longueur` ou `texte` par sa propre fonction, en
+  important un fichier du meme nom, pouvait faire lire une adresse memoire de
+  son choix pendant un collage de texte, meme avec `--protege`.
+- La limite de 512 Mo de `--protege` compte aussi les textes en preparation :
+  `texte`, `json.ecrire`, `texte.joindre`, `texte.remplacer`, `web.echapper` et
+  la repetition d'un texte la depassaient.
+
 ## [1.2.6] - 2026-12-30
 
 ### Securite
