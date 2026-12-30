@@ -1,0 +1,8 @@
+# Bibliotheque json : echanger des donnees avec d'autres programmes et sites.
+# importe json ; json.lire("[1, 2]") ; json.ecrire({"nom": "Awa"})
+
+fonction lire(contenu):
+    retourne natif.json_lire(contenu)
+
+fonction ecrire(valeur):
+    retourne natif.json_ecrire(valeur)

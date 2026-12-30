@@ -2,6 +2,30 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [Non publie]
+
+### Ajoute
+- Mode protege : `easylang --protege jeu.elg` lance un programme sans acces aux
+  fichiers ni a Internet, avec 512 Mo de memoire au plus.
+- `easylang construire jeu.elg` cree un programme autonome a partager, avec les
+  modules qu'il importe. `--protege` l'enferme aussi dans le mode protege.
+- Classes et objets : `classe Chat(Animal):`, `soi.nom = nom`, `c.parler()`.
+- Modules `json` (lire, ecrire) et `base` (petite base de donnees dans un
+  fichier, qui survit a une coupure pendant l'ecriture).
+
+### Modifie
+- Fonctions et boucles sont compilees avant d'etre lancees : environ deux fois
+  plus rapides.
+- Textes accentues : les parcourir lettre par lettre ne ralentit plus avec la
+  longueur (40 000 lettres : 7,8 s avant, 0,14 s maintenant).
+- Ajouts repetes a un texte environ quatre fois plus rapides, boucles et
+  calculs entiers 15 a 30 % plus rapides.
+
+### Securite
+- Un texte ne peut plus depasser 1 Go : un ajout sans fin donne une erreur
+  au lieu de remplir la memoire de l'ordinateur.
+- Editeur : message clair quand la memoire manque.
+
 ## [1.1.1] - 2026-12-30
 
 ### Securite

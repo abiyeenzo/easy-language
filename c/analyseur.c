@@ -445,6 +445,12 @@ static Noeud *expression_ou_affectation(Analyseur *a) {
             n->composee = composee; n->operateur = op;
             return n;
         }
+        if (cible->type == N_ACCES_MEMBRE) {
+            Noeud *n = creer_noeud(N_AFFECTATION_MEMBRE, ligne);
+            n->cible = cible->cible; n->nom = cible->nom; n->expression = valeur;
+            n->composee = composee; n->operateur = op;
+            return n;
+        }
         erreur_syntaxe(ligne, "cible d'affectation invalide");
     }
     fin_instruction(a);
@@ -591,6 +597,30 @@ static Noeud *definition_fonction(Analyseur *a) {
     return n;
 }
 
+/* classe Nom: ou classe Nom(Parent): puis des fonctions. */
+static Noeud *classe(Analyseur *a) {
+    int ligne = avancer(a).ligne;
+    Noeud *n = creer_noeud(N_CLASSE, ligne);
+    const char *nom = avancer(a).texte;
+    if (correspond(a, T_PARO)) {
+        avancer(a);
+        n->expression = expression(a);
+        attendre(a, T_PARF, "')' attendu apres la classe parente");
+    }
+    attendre(a, T_DEUX_POINTS, "':' attendu apres le nom de la classe");
+    n->nom = declarer(nom);
+    int boucles = a->boucles;
+    a->boucles = 0;
+    n->bloc = bloc(a, &n->nb_bloc);
+    a->boucles = boucles;
+    for (int i = 0; i < n->nb_bloc; i++) {
+        Noeud *f = n->bloc[i];
+        if (f->type != N_FONCTION_DEF) erreur_syntaxe(f->ligne, "une classe ne contient que des fonctions");
+        if (f->nb_parametres == 0) erreur_syntaxe(f->ligne, "la premiere valeur recue par une fonction de classe est l'objet : ecrire par exemple parler(soi)");
+    }
+    return n;
+}
+
 static Noeud *essaie(Analyseur *a) {
     int ligne = avancer(a).ligne;
     attendre(a, T_DEUX_POINTS, "':' attendu apres 'essaie'");
@@ -661,6 +691,7 @@ static Noeud *instruction(Analyseur *a) {
         }
         case T_IDENT:
             if (est_mot(a, "essaie") && a->jetons[a->position + 1].type == T_DEUX_POINTS) return essaie(a);
+            if (est_mot(a, "classe") && a->jetons[a->position + 1].type == T_IDENT) return classe(a);
             return expression_ou_affectation(a);
         default: return expression_ou_affectation(a);
     }

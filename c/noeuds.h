@@ -10,7 +10,7 @@ typedef enum {
     N_LITTERAL_ENTIER, N_LITTERAL_REEL, N_LITTERAL_TEXTE, N_LITTERAL_BOOLEEN, N_LITTERAL_RIEN,
     N_VARIABLE, N_BINAIRE, N_UNAIRE, N_APPEL, N_LISTE, N_INDEXATION,
     N_IMPORTATION, N_ACCES_MEMBRE, N_APPEL_METHODE,
-    N_DICO, N_TEXTE_F, N_ESSAIE,
+    N_DICO, N_TEXTE_F, N_ESSAIE, N_CLASSE, N_AFFECTATION_MEMBRE,
 } TypeNoeud;
 
 typedef enum {
@@ -87,6 +87,11 @@ struct Noeud {
        environnement_chercher_cache. */
     int cache_niveau;
     int cache_indice;
+
+    /* fonction_def et boucles : code compile (voir machine.c), NULL si le
+       bloc n'est pas compilable ; code_essaye evite de recommencer. */
+    struct Code *code;
+    int code_essaye;
 
     /* importation : 1 si "importe nom" (sans chemin, bibliotheque standard
        fournie avec l'executable), 0 si "importe "chemin.elg"" (fichier de

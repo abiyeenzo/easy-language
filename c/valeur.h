@@ -20,9 +20,11 @@ typedef enum {
     V_DICO,
     V_FONCTION,
     V_MODULE,
+    V_CLASSE,
+    V_OBJET,
 } TypeValeur;
 
-typedef enum { O_TEXTE, O_LISTE, O_DICO, O_FONCTION, O_ENVIRONNEMENT } TypeObjet;
+typedef enum { O_TEXTE, O_LISTE, O_DICO, O_FONCTION, O_ENVIRONNEMENT, O_CLASSE, O_INSTANCE } TypeObjet;
 
 /* En-tete commun a tout ce que le ramasse-miettes libere (voir memoire.h). */
 typedef struct Objet {
@@ -69,6 +71,7 @@ typedef struct {
     Noeud **bloc;
     int nb_instructions;
     Environnement *env_definition;
+    Noeud *noeud;
     const char *nom;
     Source *source;
 } FonctionVal;
@@ -77,6 +80,27 @@ typedef struct {
     const char *nom;
     Environnement *environnement;
 } ModuleVal;
+
+/* Methodes d'une classe ou champs d'un objet. Les noms sont des symboles :
+   les comparer revient a comparer des adresses. */
+typedef struct {
+    const char **noms;
+    Valeur *valeurs;
+    int compte, capacite;
+} Membres;
+
+typedef struct Classe {
+    Objet objet;
+    const char *nom;
+    struct Classe *parent;
+    Membres methodes;
+} Classe;
+
+typedef struct {
+    Objet objet;
+    Classe *classe;
+    Membres champs;
+} Instance;
 
 struct Valeur {
     TypeValeur type;
@@ -89,6 +113,8 @@ struct Valeur {
         Dico *dico;
         FonctionVal *fonction;
         ModuleVal *module;
+        Classe *classe;
+        Instance *instance;
     } comme;
 };
 
@@ -107,11 +133,24 @@ static inline int valeur_est_nombre(Valeur v) { return v.type == V_ENTIER || v.t
 static inline double valeur_comme_reel(Valeur v) { return v.type == V_ENTIER ? (double)v.comme.entier : v.comme.reel; }
 static inline Texte *texte_entete(const char *donnees) { return (Texte *)(donnees - offsetof(Texte, donnees)); }
 
+Valeur *membres_chercher(Membres *m, const char *nom);
+void membres_definir(Membres *m, const char *nom, Valeur v);
+/* Methode de la classe ou d'un de ses parents, ou NULL. */
+Valeur *classe_methode(Classe *c, const char *nom);
+Valeur valeur_classe(const char *nom, Classe *parent);
+Valeur valeur_instance(Classe *classe);
+
 Valeur valeur_texte(const char *s);
+/* Position en octets d'un caractere. Reprend de la derniere demandee : un
+   parcours lettre par lettre ne relit pas le texte depuis le debut. */
+size_t texte_decalage(Texte *t, size_t indice);
+void texte_oublier_position(void);
 Valeur valeur_texte_n(const char *s, size_t octets);
 /* Texte jamais libere : constantes de l'arbre syntaxique. */
 Valeur valeur_texte_permanent(const char *s, size_t octets);
-Valeur valeur_texte_concat(const char *a, size_t la, const char *b, size_t lb);
+#define TEXTE_MAX ((size_t)1 << 30)
+/* ca et cb : nombre de caracteres de a et de b */
+Valeur valeur_texte_concat(const char *a, size_t la, size_t ca, const char *b, size_t lb, size_t cb);
 Valeur valeur_liste_vide(void);
 Valeur valeur_dico_vide(void);
 Valeur valeur_module(ModuleVal *m);

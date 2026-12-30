@@ -1,11 +1,11 @@
 CC = gcc
-CFLAGS = -O2 -Wall -Wextra -std=gnu11 -fstack-protector-strong -D_FORTIFY_SOURCE=2
+CFLAGS = -O3 -Wall -Wextra -std=gnu11 -fstack-protector-strong -D_FORTIFY_SOURCE=2
 LDFLAGS = -lm
 
 SRC_COMMUNS = lexer.c analyseur.c valeur.c memoire.c environnement.c symbole.c utf8.c \
-              erreur.c interpreteur.c util.c \
+              erreur.c interpreteur.c util.c paquet.c machine.c \
               natifs_math.c natifs_os.c natifs_reseau.c natifs_gui.c \
-              natifs_texte.c natifs_temps.c natifs_web.c bibliotheque_index.c
+              natifs_texte.c natifs_temps.c natifs_web.c natifs_json.c bibliotheque_index.c
 
 WINCC = x86_64-w64-mingw32-gcc
 WINDRES = x86_64-w64-mingw32-windres
@@ -57,7 +57,7 @@ easy_editeur.exe: editeur.c ressources_editeur.o
 # Version navigateur (site/essayer), avec Emscripten : le resultat est
 # versionne, a regenerer quand l'interpreteur ou la bibliotheque change.
 navigateur: main.c $(SRC_COMMUNS)
-	emcc -O2 -std=gnu11 -o ../site/essayer/easylang.js $^ \
+	emcc -O3 -std=gnu11 -o ../site/essayer/easylang.js $^ \
 		-sMODULARIZE -sEXPORT_NAME=EasyLang -sENVIRONMENT=worker,node \
 		-sEXPORTED_RUNTIME_METHODS=FS,callMain -sEXIT_RUNTIME -sINVOKE_RUN=0 \
 		-sALLOW_MEMORY_GROWTH -sSTACK_SIZE=4MB -sSUPPORT_LONGJMP=wasm \
@@ -67,6 +67,7 @@ tests: easylang easy_debogueur
 	$(CC) $(CFLAGS) -Wno-unused-result -o tests/executer_tests tests/test_interpreteur.c tests/test_debogueur.c tests/test_natifs.c tests/test_texte_temps.c tests/test_import_systeme.c tests/test_langage.c tests/aide.c
 	cd tests && ./executer_tests
 	tests/verifier_guide.sh
+	tests/verifier_programmes.sh
 
 clean:
 	rm -f easylang easylang.exe easy_debogueur easy_debogueur.exe easy_editeur.exe *.o

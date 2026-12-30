@@ -37,6 +37,13 @@ void obtenir_dossier(char *dehors, size_t taille, const char *chemin);
    d'execution : voir "importe nom" (sans chemin) dans interpreteur.c. */
 void obtenir_dossier_executable(char *dehors, size_t taille);
 
+/* Chemin complet de l'executable en cours ; 0 s'il est inconnu. */
+int obtenir_executable(char *dehors, size_t taille);
+
+/* Renvoient 1 si l'operation a reussi. deplacer_fichier remplace la destination. */
+int supprimer_fichier(const char *chemin);
+int deplacer_fichier(const char *source, const char *destination);
+
 /* Decoupe une source en lignes (sans '\n' ni '\r' final). *nb_dehors recoit
    le nombre de lignes. Le tableau et ses chaines ne sont jamais liberes. */
 char **decouper_lignes(const char *source, int *nb_dehors);

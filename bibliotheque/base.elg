@@ -1,0 +1,126 @@
+# Bibliotheque base : une petite base de donnees rangee dans un fichier.
+#   importe base
+#   soit b = base.ouvrir("amis.base")
+#   soit id = base.ajouter(b, "amis", {"nom": "Awa", "age": 20})
+#   affiche base.chercher(b, "amis", "nom", "Awa")
+# Chaque changement est ecrit aussitot. Un seul programme a la fois.
+
+fonction copie(d):
+    soit c = {}
+    pour chaque k dans d alors:
+        c[k] = d[k]
+    retourne c
+
+fonction table(b nom):
+    si type(nom) != "texte" alors:
+        leve("le nom d'une table est un texte")
+    si non contient(b["tables"], nom) alors:
+        b["tables"][nom] = {}
+    retourne b["tables"][nom]
+
+fonction noter(b operation):
+    si non natif.ajouter_fichier(b["chemin"], natif.json_ecrire(operation) + "\n") alors:
+        leve("impossible d'ecrire dans " + b["chemin"])
+
+fonction appliquer(b operation):
+    soit t = table(b, operation[1])
+    soit id = operation[2]
+    si operation[0] == "supprimer" alors:
+        retire(t, id)
+    sinon:
+        t[id] = operation[3]
+    si id >= b["prochain"] alors:
+        b["prochain"] = id + 1
+
+# Ouvre la base, ou la cree si le fichier n'existe pas.
+fonction ouvrir(chemin):
+    soit b = {"chemin": chemin, "tables": {}, "prochain": 1}
+    soit contenu = natif.lire_fichier(chemin)
+    si contenu == rien alors:
+        si natif.fichier_existe(chemin) alors:
+            leve("impossible de lire " + chemin)
+        retourne b
+    soit lignes = natif.decouper(contenu, "\n")
+    # Sans retour a la ligne final, la derniere ecriture a ete coupee.
+    soit derniere = retire(lignes, longueur(lignes) - 1)
+    soit numero = 0
+    pour chaque l dans lignes alors:
+        numero = numero + 1
+        essaie:
+            soit operation = natif.json_lire(l)
+            si operation[0] == "prochain" alors:
+                b["prochain"] = operation[1]
+            sinon:
+                appliquer(b, operation)
+        attrape e:
+            leve(f"{chemin} est abime a la ligne {numero} : {e}")
+    # Repart d'un fichier propre, sans les anciennes versions.
+    si derniere != "" ou numero > 0 alors:
+        soit propres = [natif.json_ecrire(["prochain", b["prochain"]])]
+        pour chaque nom dans b["tables"] alors:
+            pour chaque id dans b["tables"][nom] alors:
+                ajoute(propres, natif.json_ecrire(["ecrire", nom, id, b["tables"][nom][id]]))
+        si non natif.remplacer_fichier(chemin, natif.joindre(propres, "\n") + "\n") alors:
+            leve("impossible d'ecrire dans " + chemin)
+    retourne b
+
+# Ajoute une fiche (un dictionnaire) et renvoie son numero.
+fonction ajouter(b nom fiche):
+    si type(fiche) != "dictionnaire" alors:
+        leve("base.ajouter attend un dictionnaire, par exemple {\"nom\": \"Awa\"}")
+    soit propre = natif.json_lire(natif.json_ecrire(fiche))
+    soit t = table(b, nom)
+    soit id = b["prochain"]
+    noter(b, ["ecrire", nom, id, propre])
+    t[id] = propre
+    b["prochain"] = id + 1
+    retourne id
+
+# Fiche portant ce numero, ou rien.
+fonction lire(b nom id):
+    soit fiche = obtenir(table(b, nom), id, rien)
+    si fiche == rien alors:
+        retourne rien
+    soit c = copie(fiche)
+    c["id"] = id
+    retourne c
+
+# Toutes les fiches d'une table.
+fonction tout(b nom):
+    soit resultat = []
+    pour chaque id dans table(b, nom) alors:
+        ajoute(resultat, lire(b, nom, id))
+    retourne resultat
+
+# Fiches dont le champ a exactement cette valeur.
+fonction chercher(b nom champ valeur):
+    soit resultat = []
+    soit t = table(b, nom)
+    pour chaque id dans t alors:
+        si contient(t[id], champ) alors:
+            si t[id][champ] == valeur alors:
+                ajoute(resultat, lire(b, nom, id))
+    retourne resultat
+
+# Change certains champs ; faux si la fiche n'existe pas.
+fonction modifier(b nom id champs):
+    soit t = table(b, nom)
+    si non contient(t, id) alors:
+        retourne faux
+    soit propre = copie(t[id])
+    soit nouveaux = natif.json_lire(natif.json_ecrire(champs))
+    pour chaque k dans nouveaux alors:
+        si k != "id" alors:
+            propre[k] = nouveaux[k]
+    noter(b, ["ecrire", nom, id, propre])
+    t[id] = propre
+    retourne vrai
+
+# Efface une fiche ; faux si elle n'existe pas.
+fonction supprimer(b nom id):
+    soit t = table(b, nom)
+    si non contient(t, id) alors:
+        retourne faux
+    noter(b, ["supprimer", nom, id])
+    retire(t, id)
+    retourne vrai
