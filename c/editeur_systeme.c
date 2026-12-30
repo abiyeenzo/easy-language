@@ -238,6 +238,8 @@ static BOOL creer(wchar_t *commande, const wchar_t *dossier, HANDLE *entree, HAN
 
 typedef struct { HANDLE sortie, processus; } Ecoute;
 
+volatile LONG g_sorties_en_attente;
+
 static DWORD WINAPI ecouter(LPVOID p) {
     Ecoute *e = p;
     char tampon[16384];
@@ -252,13 +254,12 @@ static DWORD WINAPI ecouter(LPVOID p) {
             if ((c >= 0xF0 && i < 4) || (c >= 0xE0 && i < 3) || (c >= 0xC0 && i < 2)) fin = n - i;
             break;
         }
+        /* un programme qui ecrit sans fin ne doit pas noyer la fenetre */
+        while (g_sorties_en_attente > 8) Sleep(5);
+        InterlockedIncrement(&g_sorties_en_attente);
         PostMessageW(g_fenetre, WM_SORTIE, 0, (LPARAM)en_large(tampon, fin));
         garde = n - fin;
         memmove(tampon, tampon + fin, (size_t)garde);
-        /* un programme qui ecrit sans fin ne doit pas noyer la fenetre */
-        MSG m;
-        while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) {}
-        SendMessageTimeoutW(g_fenetre, WM_NULL, 0, 0, SMTO_NORMAL, 2000, NULL);
     }
     DWORD code = 0;
     WaitForSingleObject(e->processus, INFINITE);
@@ -269,12 +270,12 @@ static DWORD WINAPI ecouter(LPVOID p) {
     return 0;
 }
 
-BOOL processus_lancer(Tache tache, const wchar_t *fichier, const wchar_t *sortie) {
+BOOL processus_lancer(Tache tache, const wchar_t *fichier, const wchar_t *suite) {
     if (g_actif) return FALSE;
     wchar_t exe[MAX_PATH], commande[4 * MAX_PATH], dossier[MAX_PATH];
     chemin_voisin(tache == DEBOGUER ? L"easy_debogueur.exe" : L"easylang.exe", exe);
-    if (tache == CONSTRUIRE) formater(commande, 4 * MAX_PATH, L"\"%s\" construire \"%s\" \"%s\"", exe, fichier, sortie);
-    else formater(commande, 4 * MAX_PATH, L"\"%s\" \"%s\"", exe, fichier);
+    if (tache == CONSTRUIRE) formater(commande, 4 * MAX_PATH, L"\"%s\" construire \"%s\" \"%s\"", exe, fichier, suite);
+    else formater(commande, 4 * MAX_PATH, L"\"%s\" \"%s\"%s", exe, fichier, suite ? suite : L"");
     formater(dossier, MAX_PATH, L"%s", fichier);
     wchar_t *barre = wcsrchr(dossier, L'\\');
     if (barre) barre[barre == wcschr(dossier, L'\\') ? 1 : 0] = 0;

@@ -112,6 +112,25 @@ void texte_charger(Texte *t, const u16 *s, int n) {
     free(propre);
 }
 
+void texte_ajouter(Texte *t, const u16 *s, int n, int lignes_max) {
+    if (!t->nb) lignes_ouvrir(t, 0, 1);
+    int k, suit = !texte_a_selection(t);
+    u16 *propre = nettoyer(s, n, &k);
+    Pos fin = {t->nb - 1, t->lignes[t->nb - 1].n};
+    fin = changer(t, fin, fin, propre, k);
+    free(propre);
+    if (t->nb > lignes_max) {
+        int trop = t->nb - lignes_max + lignes_max / 10;
+        lignes_fermer(t, 0, trop);
+        t->curseur.l -= trop;
+        t->ancre.l -= trop;
+        t->curseur = texte_borner(t, t->curseur);
+        t->ancre = texte_borner(t, t->ancre);
+    }
+    if (suit) t->curseur = t->ancre = (Pos){t->nb - 1, t->lignes[t->nb - 1].n};
+    t->version++;
+}
+
 int pos_comparer(Pos a, Pos b) { return a.l != b.l ? a.l - b.l : a.c - b.c; }
 int texte_a_selection(const Texte *t) { return pos_comparer(t->curseur, t->ancre) != 0; }
 

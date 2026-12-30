@@ -42,7 +42,7 @@ ressources_interpreteur.o: ressources_interpreteur.rc ressources.h ../packaging/
 ressources_debogueur.o: ressources_debogueur.rc ressources.h ../packaging/icone.ico
 	$(WINDRES) -o $@ ressources_debogueur.rc
 
-ressources_editeur.o: ressources_editeur.rc ressources.h ../packaging/icone.ico
+ressources_editeur.o: ressources_editeur.rc editeur.manifest ressources.h ../packaging/icone.ico
 	$(WINDRES) -o $@ ressources_editeur.rc
 
 easylang.exe: main.c $(SRC_COMMUNS) ressources_interpreteur.o
@@ -51,8 +51,10 @@ easylang.exe: main.c $(SRC_COMMUNS) ressources_interpreteur.o
 easy_debogueur.exe: debogueur_main.c debogueur.c $(SRC_COMMUNS) ressources_debogueur.o
 	$(WINCC) $(CFLAGS) -o $@ debogueur_main.c debogueur.c $(SRC_COMMUNS) ressources_debogueur.o $(LDFLAGS) $(WINLIBS)
 
-easy_editeur.exe: editeur.c ressources_editeur.o
-	$(WINCC) $(CFLAGS) -municode -mwindows -o $@ editeur.c ressources_editeur.o -static -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -lwinhttp -lshell32 -ladvapi32
+SRC_EDITEUR = editeur.c editeur_dessin.c editeur_systeme.c texte.c
+
+easy_editeur.exe: $(SRC_EDITEUR) editeur.h texte.h ressources_editeur.o
+	$(WINCC) $(CFLAGS) -municode -mwindows -o $@ $(SRC_EDITEUR) ressources_editeur.o -static -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -lwinhttp -lshell32 -ladvapi32 -ldwmapi -lole32
 
 # Version navigateur (site/essayer), avec Emscripten : le resultat est
 # versionne, a regenerer quand l'interpreteur ou la bibliotheque change.

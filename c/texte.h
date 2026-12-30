@@ -34,6 +34,8 @@ enum { C_NORMAL, C_MOT_CLE, C_TEXTE, C_NOMBRE, C_COMMENTAIRE, C_FONCTION, C_CONS
 enum { D_GAUCHE, D_DROITE, D_HAUT, D_BAS, D_DEBUT, D_FIN };
 
 void texte_charger(Texte *t, const u16 *s, int n);
+/* Ajoute a la fin sans annulation possible ; les plus vieilles lignes s'en vont. */
+void texte_ajouter(Texte *t, const u16 *s, int n, int lignes_max);
 void texte_liberer(Texte *t);
 /* A liberer par l'appelant, termine par un zero. */
 u16 *texte_extraire(const Texte *t, Pos a, Pos b, int *n);
