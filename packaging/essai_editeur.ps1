@@ -50,7 +50,13 @@ function Ouvrir($nom, $code) {
     Start-Sleep -Milliseconds 900
 }
 
-function Contenu { Touches '^s' 500; [IO.File]::ReadAllText($fichier) }
+function Contenu {
+    Touches '^s' 600
+    for ($i = 0; ; $i++) {
+        try { return [IO.File]::ReadAllText($fichier) }
+        catch [IO.IOException] { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 200 }
+    }
+}
 
 Start-Process $exe
 Start-Sleep 2
