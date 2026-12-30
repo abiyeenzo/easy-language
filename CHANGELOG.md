@@ -15,6 +15,8 @@ Toutes les versions notables du projet sont documentees ici.
 - Editeur : un fichier ouvert puis raccourci, ou remplace par un fichier non
   texte, par un autre programme est relu sans risque.
 - Editeur : repondre a un programme qui ne lit rien ne fige plus la fenetre.
+- Extension VS Code : le premier F5 marche aussi quand aucun dossier n'est
+  ouvert, et une ligne geante ne bloque plus les suggestions.
 
 ## [1.2.4] - 2026-12-30
 

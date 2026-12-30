@@ -4,7 +4,7 @@ const vscode = require('vscode');
 
 const fini = (delai) => new Promise((oui, non) => {
   const minuteur = setTimeout(() => { ecoute.dispose(); non(new Error('le programme ne se lance pas')); }, delai);
-  const ecoute = vscode.tasks.onDidEndTaskProcess((e) => { clearTimeout(minuteur); ecoute.dispose(); oui(e.exitCode); });
+  const ecoute = vscode.tasks.onDidEndTaskProcess((e) => { if (e.exitCode === undefined) return; clearTimeout(minuteur); ecoute.dispose(); oui(e.exitCode); });
 });
 
 async function lancer(commande) {
@@ -26,7 +26,10 @@ async function noms(texte) {
   return l.items.map((i) => (typeof i.label === 'string' ? i.label : i.label.label));
 }
 
+const lancements = () => (fs.existsSync(process.env.TRACE) ? fs.readFileSync(process.env.TRACE, 'utf8').split(' debut ').length - 1 : 0);
+
 exports.run = async () => {
+  const avant = lancements();
   let echecs = 0;
   const essai = async (nom, f) => {
     try { await f(); console.log('ok     ' + nom); } catch (e) { echecs++; console.log('ECHEC  ' + nom + ' : ' + e.message); }
@@ -40,6 +43,10 @@ exports.run = async () => {
     const codes = [];
     for (let i = 0; i < 10; i++) codes.push(await lancer('easylang.lancer'));
     assert(codes.every((c) => c === 0), codes.join(' '));
+  });
+  await essai('aucun lancement en double', async () => {
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.strictEqual(lancements() - avant, 11);
   });
   await essai('mode protege', async () => assert.strictEqual(await lancer('easylang.proteger'), 0));
   await essai('modules proposes', async () => assert((await noms('importe ')).includes('math')));

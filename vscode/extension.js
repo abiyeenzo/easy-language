@@ -23,6 +23,28 @@ function trouver(config, env, plateforme, existe) {
   return null;
 }
 
+/* Sans dossier ouvert, VS Code perd la premiere tache : son terminal n'est pas
+   encore pret et aucun processus n'est cree. Dans ce seul cas, on relance. */
+async function executer(tache) {
+  let perdue = false;
+  const debut = vscode.tasks.onDidStartTaskProcess((e) => {
+    if (e.execution.task.source === tache.source) perdue = !e.processId;
+  });
+  const fin = vscode.tasks.onDidEndTask((e) => {
+    if (e.execution.task.source !== tache.source) return;
+    debut.dispose();
+    fin.dispose();
+    if (perdue) vscode.tasks.executeTask(tache);
+  });
+  try {
+    await vscode.tasks.executeTask(tache);
+  } catch (e) {
+    debut.dispose();
+    fin.dispose();
+    throw e;
+  }
+}
+
 async function lancer(options) {
   const document = vscode.window.activeTextEditor?.document;
   if (document?.languageId !== 'easylang') return;
@@ -42,7 +64,7 @@ async function lancer(options) {
     { type: 'process' }, vscode.TaskScope.Workspace, path.basename(fichier), 'Easy Language',
     new vscode.ProcessExecution(programme, [...options, fichier], { cwd: path.dirname(fichier) }));
   tache.presentationOptions = { focus: true, clear: true, panel: vscode.TaskPanelKind.Shared };
-  await vscode.tasks.executeTask(tache);
+  await executer(tache);
 }
 
 function suggestions(document, position) {
