@@ -10,7 +10,9 @@
 
 #include "texte.h"
 
-#define VERSION_EDITEUR "1.2.4"
+#ifndef VERSION_EDITEUR
+#define VERSION_EDITEUR "1.2.5"
+#endif
 #define LARGE_(s) L##s
 #define LARGE(s) LARGE_(s)
 #define VERSION_LARGE LARGE(VERSION_EDITEUR)
@@ -21,7 +23,7 @@ enum {
     WM_SORTIE = WM_APP + 1, /* lParam : wchar_t * a liberer */
     WM_TERMINE,             /* wParam : code de sortie */
     WM_FAUTES,              /* wParam : version verifiee, lParam : wchar_t * a liberer */
-    WM_MAJ,                 /* wParam : 1 disponible, 0 a jour, 2 echec ; lParam : numero a liberer */
+    WM_MAJ,                 /* wParam : 1 disponible, 0 a jour, 2 echec, 3 prete a installer ; lParam : numero a liberer */
 };
 
 extern HWND g_fenetre;
@@ -55,7 +57,8 @@ void processus_repondre(const wchar_t *ligne);
 
 /* Verifie le programme dans un autre processus ; reponse par WM_FAUTES. */
 void verifier_programme(const wchar_t *s, int n, unsigned version);
-void maj_chercher(void);
+void maj_chercher(BOOL demandee);
+void maj_installer(BOOL relancer, const wchar_t *fichier);
 
 int reglage_lire(const wchar_t *nom, int defaut);
 void reglage_ecrire(const wchar_t *nom, int valeur);

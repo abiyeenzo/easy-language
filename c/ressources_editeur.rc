@@ -5,8 +5,8 @@ IDI_ICONE ICON "../packaging/icone.ico"
 1 24 "editeur.manifest"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,2,4,0
-PRODUCTVERSION 1,2,4,0
+FILEVERSION 1,2,5,0
+PRODUCTVERSION 1,2,5,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -19,12 +19,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "AE Corporation"
             VALUE "FileDescription", "Easy Language - Editeur"
-            VALUE "FileVersion", "1.2.4.0"
+            VALUE "FileVersion", "1.2.5.0"
             VALUE "InternalName", "easy_editeur"
             VALUE "LegalCopyright", "Copyright (C) 2026 Abiye Enzo. Licence MIT."
             VALUE "OriginalFilename", "easy_editeur.exe"
             VALUE "ProductName", "Easy Language"
-            VALUE "ProductVersion", "1.2.4.0"
+            VALUE "ProductVersion", "1.2.5.0"
         END
     END
     BLOCK "VarFileInfo"

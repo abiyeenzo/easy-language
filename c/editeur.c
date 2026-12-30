@@ -96,6 +96,7 @@ static BOOL g_verif_en_cours;
 
 static int g_faute_vue = -1;
 static RECT g_faute_cadre;
+static BOOL g_maj_auto, g_relancer;
 static wchar_t g_avis[256], g_avis_bouton[40];
 static int g_avis_commande;
 static POINT g_caret;
@@ -126,7 +127,7 @@ enum {
     K_PALETTE, K_ALLER_FICHIER, K_ALLER_REPERE, K_ALLER_LIGNE, K_COTE, K_PANNEAU, K_THEME, K_GRAND, K_PETIT, K_NORMAL,
     K_ONGLET_SUIVANT, K_ONGLET_PRECEDENT,
     K_LANCER, K_DEBOGUER, K_ARRETER, K_CONTINUER, K_PAS, K_POINT, K_CONSTRUIRE, K_PROBLEME_SUIVANT,
-    K_EXEMPLE, K_GUIDE, K_MAJ, K_JOURNAL, K_APROPOS,
+    K_EXEMPLE, K_GUIDE, K_MAJ, K_MAJ_AUTO, K_INSTALLER, K_JOURNAL, K_APROPOS,
     /* pas dans les menus */
     K_BLOC, K_MENU, K_ONGLET, K_FERMER_ONGLET, K_ENTREE, K_REPERE, K_ONGLET_PANNEAU, K_PROBLEME, K_CORRIGER_FAUTE,
     K_PROPOSITION, K_CHOIX, K_RECENT, K_EFFACER_RECENTS, K_AVIS, K_FERMER_AVIS, K_DEFIL, K_ERREUR, K_CHAMP, K_GOUTTIERE,
@@ -196,6 +197,7 @@ static const Commande COMMANDES[] = {
     {K_GUIDE, MENU_AIDE, L"Documentation", L"F1", VK_F1, 0},
     {0, MENU_AIDE, 0, 0, 0, 0},
     {K_MAJ, MENU_AIDE, L"Rechercher une mise à jour", L"", 0, 0},
+    {K_MAJ_AUTO, MENU_AIDE, L"Mises à jour automatiques", L"", 0, 0},
     {K_JOURNAL, MENU_AIDE, L"Voir le journal", L"", 0, 0},
     {K_APROPOS, MENU_AIDE, L"À propos", L"", 0, 0},
     {K_ONGLET_SUIVANT, -1, L"Onglet suivant", L"Ctrl+Tab", VK_TAB, CTRL},
@@ -519,8 +521,17 @@ static void docs_relire(void) {
         int n;
         wchar_t *s = fichier_lire(d->chemin, &n);
         if (!s) continue;
+        if (wmemchr(s, 0, (size_t)n)) {
+            free(s);
+            avis(0, NULL, L"%s n'est plus un fichier texte : votre version est gardée ici.", d->nom);
+            continue;
+        }
         Pos p = d->t.curseur;
         texte_charger(&d->t, s, n);
+        fautes_vider(d);
+        int k = 0;
+        for (int j = 0; j < d->nb_points; j++) if (d->points[j] < d->t.nb) d->points[k++] = d->points[j];
+        d->nb_points = k;
         texte_placer(&d->t, p, 0);
         free(s);
     }
@@ -597,7 +608,14 @@ static void change(Doc *d, unsigned v, int nb, int l) {
             d->points[k++] = p;
         }
         d->nb_points = k;
-        for (int i = 0; i < d->nb_fautes; i++) if (d->fautes[i].ligne > l) d->fautes[i].ligne += ecart;
+        k = 0;
+        for (int i = 0; i < d->nb_fautes; i++) {
+            Faute f = d->fautes[i];
+            if (f.ligne > l && f.ligne + ecart <= l) { free(f.message); free(f.correction); continue; } /* ligne effacee */
+            if (f.ligne > l) f.ligne += ecart;
+            d->fautes[k++] = f;
+        }
+        d->nb_fautes = k;
     }
     g_faute_vue = -1;
     titre();
@@ -2038,7 +2056,7 @@ static void menu(int i, POINT p) {
         wchar_t s[120];
         formater(s, 120, L"%s\t%s", c->nom, c->raccourci);
         UINT etat = possible(c->id) ? 0 : MF_GRAYED;
-        if ((c->id == K_COTE && g_cote) || (c->id == K_PANNEAU && g_panneau)) etat |= MF_CHECKED;
+        if ((c->id == K_COTE && g_cote) || (c->id == K_PANNEAU && g_panneau) || (c->id == K_MAJ_AUTO && g_maj_auto)) etat |= MF_CHECKED;
         AppendMenuW(m, MF_STRING | etat, (UINT_PTR)c->id, s);
     }
     ClientToScreen(g_fenetre, &p);
@@ -2234,7 +2252,17 @@ static void executer(int commande, int valeur) {
         case K_VOIR_VERSION: ouvrir_dehors(VERSIONS); break;
         case K_GUIDE: ouvrir_dehors(GUIDE); break;
         case K_JOURNAL: ouvrir_dehors(journal_chemin()); break;
-        case K_MAJ: avis(0, NULL, L"Recherche en cours..."); maj_chercher(); break;
+        case K_MAJ: avis(0, NULL, L"Recherche en cours..."); maj_chercher(TRUE); break;
+        case K_MAJ_AUTO:
+            g_maj_auto = !g_maj_auto;
+            reglage_ecrire(L"MajAuto", g_maj_auto);
+            avis(0, NULL, g_maj_auto ? L"L'éditeur se mettra à jour tout seul." : L"L'éditeur ne se mettra plus à jour tout seul.");
+            break;
+        case K_INSTALLER:
+            g_relancer = TRUE;
+            SendMessageW(g_fenetre, WM_CLOSE, 0, 0);
+            g_relancer = FALSE; /* fermeture refusee */
+            return;
         case K_APROPOS:
             demander(L"Easy Language " VERSION_LARGE, L"Le langage qui se lit en français.\n\nCréé par Abiye Enzo. Logiciel libre, sous licence MIT.", L"Fermer", NULL, MAKEINTRESOURCEW(IDI_ICONE));
             break;
@@ -2630,6 +2658,7 @@ static LRESULT CALLBACK procedure(HWND f, UINT m, WPARAM w, LPARAM l) {
         case WM_FAUTES: fautes_recevoir((unsigned)w, (wchar_t *)l); return 0;
         case WM_MAJ:
             if (w == 1) avis(K_VOIR_VERSION, L"Télécharger", L"Easy Language %s est disponible.", (wchar_t *)l);
+            else if (w == 3) avis(K_INSTALLER, L"Redémarrer", L"Easy Language %s est prêt. Il s'installera quand vous fermerez l'éditeur.", (wchar_t *)l);
             else avis(0, NULL, w ? L"Impossible de vérifier : pas de connexion ?" : L"Vous avez la dernière version.");
             free((void *)l);
             return 0;
@@ -2658,6 +2687,7 @@ static LRESULT CALLBACK procedure(HWND f, UINT m, WPARAM w, LPARAM l) {
             for (int i = 0; i < g_nb_docs; i++) if (!doc_quitter(i)) return 0;
             if (m == WM_QUERYENDSESSION) return TRUE;
             fenetre_garder();
+            if (g_maj_auto || g_relancer) maj_installer(g_relancer, doc()->chemin);
             DestroyWindow(f);
             return 0;
         case WM_DESTROY: processus_arreter(); PostQuitMessage(0); return 0;
@@ -2698,6 +2728,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE avant, PWSTR ligne, int montre
     g_zoom = entre(reglage_lire(L"Zoom", 100), 60, 300);
     g_l_cote = reglage_lire(L"LargeurCote", 230);
     g_h_panneau = reglage_lire(L"HauteurPanneau", 210);
+    g_maj_auto = reglage_lire(L"MajAuto", 1);
     recents_charger();
     biblio_modules(g_modules, sizeof(g_modules));
     texte_charger(&g_sortie, NULL, 0);
@@ -2730,6 +2761,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE avant, PWSTR ligne, int montre
     for (int i = 1; i < nb; i++) doc_ouvrir(arguments[i], FALSE);
     LocalFree(arguments);
     UpdateWindow(g_fenetre);
+    if (g_maj_auto) maj_chercher(FALSE);
 
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) {

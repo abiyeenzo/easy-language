@@ -174,6 +174,12 @@ Touches '%{F4}' 1500
 Verifier 'editeur ferme' $e.HasExited 'True'
 if (-not $e.HasExited) { Stop-Process $e }
 
+Ouvrir 'efface.elg' ("affiche 1`n" * 60 + "afiche 2`n")
+Start-Sleep 2
+Touches '^a{DEL}{F8}%{ENTER}x' 1500
+Verifier 'faute sur une ligne effacee' $e.HasExited 'False'
+if (-not $e.HasExited) { Verifier 'texte apres la faute effacee' (Contenu) 'x'; Stop-Process $e }
+
 Remove-Item -Recurse -Force $travail -ErrorAction SilentlyContinue
 if ($echecs) { Write-Host "$echecs echec(s)"; exit 1 }
 Write-Host 'L''editeur repond comme prevu.'

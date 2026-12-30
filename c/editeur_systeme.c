@@ -3,6 +3,7 @@
 
 #include <shlobj.h>
 #include <stdio.h>
+#include <wincrypt.h>
 #include <winhttp.h>
 
 #define FICHIER_MAX (32u << 20)
@@ -194,7 +195,8 @@ BOOL processus_actif(void) { return g_actif; }
 static BOOL creer(wchar_t *commande, const wchar_t *dossier, HANDLE *entree, HANDLE *sortie, HANDLE *processus) {
     SECURITY_ATTRIBUTES sa = {sizeof(sa), NULL, TRUE};
     HANDLE el, ee, sl, se;
-    if (!CreatePipe(&el, &ee, &sa, 0)) return FALSE;
+    /* large : la fenetre ne doit pas attendre un programme qui ne lit rien */
+    if (!CreatePipe(&el, &ee, &sa, 1 << 20)) return FALSE;
     if (!CreatePipe(&sl, &se, &sa, 0)) { CloseHandle(el); CloseHandle(ee); return FALSE; }
     SetHandleInformation(ee, HANDLE_FLAG_INHERIT, 0);
     SetHandleInformation(sl, HANDLE_FLAG_INHERIT, 0);
@@ -358,37 +360,152 @@ void verifier_programme(const wchar_t *s, int n, unsigned version) {
 /* ------------------------------------------------------------------ */
 /* mises a jour                                                       */
 
-static DWORD WINAPI chercher_maj(LPVOID p) {
-    (void)p;
-    char r[65536];
-    DWORD n = 0, lu;
+#define MAJ_MAX (64u << 20)
+#define INSTALLATEUR "EasyLanguage-installateur.exe"
+
+/* Fichier verifie, garde ouvert : personne ne peut le changer avant son lancement. */
+static HANDLE g_maj = INVALID_HANDLE_VALUE;
+static wchar_t g_maj_chemin[MAX_PATH];
+static volatile LONG g_maj_prete, g_maj_cherche;
+
+/* Lit une page en HTTPS, au plus max octets. NULL si elle manque. */
+static char *telecharger(const wchar_t *site, const wchar_t *page, DWORD max, DWORD *n) {
+    DWORD lu = 0, code = 0, k = sizeof(code), place = 0;
+    char *r = NULL;
+    BOOL ok = FALSE;
+    *n = 0;
     HINTERNET s = WinHttpOpen(L"EasyLanguage", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, NULL, NULL, 0);
-    HINTERNET c = s ? WinHttpConnect(s, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0) : NULL;
-    HINTERNET q = c ? WinHttpOpenRequest(c, L"GET", L"/repos/abiyeenzo/easy-language/releases/latest", NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : NULL;
-    if (q && WinHttpSendRequest(q, NULL, 0, NULL, 0, 0, 0) && WinHttpReceiveResponse(q, NULL)) {
-        while (n < sizeof(r) - 1 && WinHttpReadData(q, r + n, sizeof(r) - 1 - n, &lu) && lu) n += lu;
+    HINTERNET c = s ? WinHttpConnect(s, site, INTERNET_DEFAULT_HTTPS_PORT, 0) : NULL;
+    HINTERNET q = c ? WinHttpOpenRequest(c, L"GET", page, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : NULL;
+    if (q && WinHttpSendRequest(q, NULL, 0, NULL, 0, 0, 0) && WinHttpReceiveResponse(q, NULL) &&
+        WinHttpQueryHeaders(q, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, &code, &k, NULL) && code == 200) {
+        for (;;) {
+            if (place - *n < 65536) {
+                char *plus = realloc(r, (place += place + 131072) + 1);
+                if (!plus) break;
+                r = plus;
+            }
+            if (!WinHttpReadData(q, r + *n, 65536, &lu)) break;
+            if (!lu) { ok = TRUE; break; }
+            if ((*n += lu) > max) break;
+        }
     }
     if (q) WinHttpCloseHandle(q);
     if (c) WinHttpCloseHandle(c);
     if (s) WinHttpCloseHandle(s);
-    r[n] = 0;
-    const char *t = strstr(r, "\"tag_name\"");
+    if (!ok) { free(r); journaliser(L"Mise à jour : pas de réponse de %s (code %lu)", site, (unsigned long)code); return NULL; }
+    r[*n] = 0;
+    return r;
+}
+
+/* Empreinte SHA-256 d'un fichier ouvert, en hexadecimal. */
+static BOOL empreinte(HANDLE f, char hexa[65]) {
+    HCRYPTPROV p = 0;
+    HCRYPTHASH h = 0;
+    BYTE t[65536], e[32];
+    DWORD lu, k = sizeof(e);
+    BOOL ok = CryptAcquireContextW(&p, NULL, NULL, PROV_RSA_AES, CRYPT_VERIFYCONTEXT) && CryptCreateHash(p, CALG_SHA_256, 0, 0, &h);
+    while (ok) {
+        ok = ReadFile(f, t, sizeof(t), &lu, NULL);
+        if (!ok || !lu) break;
+        ok = CryptHashData(h, t, lu, 0);
+    }
+    ok = ok && CryptGetHashParam(h, HP_HASHVAL, e, &k, 0) && k == sizeof(e);
+    for (int i = 0; ok && i < 32; i++) snprintf(hexa + 2 * i, 3, "%02x", e[i]);
+    if (h) CryptDestroyHash(h);
+    if (p) CryptReleaseContext(p, 0);
+    return ok;
+}
+
+/* Copie posee par l'installateur : elle seule sait se remplacer. */
+static BOOL installee(void) {
+    wchar_t c[MAX_PATH];
+    chemin_voisin(L"unins000.exe", c);
+    return GetFileAttributesW(c) != INVALID_FILE_ATTRIBUTES;
+}
+
+/* Garde le fichier recu s'il est bien celui annonce. */
+static BOOL garder_maj(const char *attendue) {
+    char hexa[65];
+    g_maj = CreateFileW(g_maj_chemin, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (g_maj == INVALID_HANDLE_VALUE) return FALSE;
+    if (empreinte(g_maj, hexa) && !memcmp(hexa, attendue, 64)) return TRUE;
+    CloseHandle(g_maj);
+    g_maj = INVALID_HANDLE_VALUE;
+    return FALSE;
+}
+
+static BOOL preparer_maj(const wchar_t *numero, const char *attendue) {
+    wchar_t page[200], dossier[MAX_PATH];
+    if (FAILED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, dossier)) || wcslen(dossier) > MAX_PATH - 80) return FALSE;
+    wcscat(dossier, L"\\EasyLanguage");
+    CreateDirectoryW(dossier, NULL);
+    wcscat(dossier, L"\\maj"); /* a part : aucune bibliotheque etrangere a cote de l'installateur */
+    CreateDirectoryW(dossier, NULL);
+    formater(g_maj_chemin, MAX_PATH, L"%s\\installateur.exe", dossier);
+    if (garder_maj(attendue)) return TRUE; /* deja recu la derniere fois */
+    formater(page, 200, L"/abiyeenzo/easy-language/releases/download/v%s/" LARGE(INSTALLATEUR), numero);
+    DWORD n, ecrit;
+    char *d = telecharger(L"github.com", page, MAJ_MAX, &n);
+    if (!d) return FALSE;
+    HANDLE f = CreateFileW(g_maj_chemin, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    BOOL ok = f != INVALID_HANDLE_VALUE && WriteFile(f, d, n, &ecrit, NULL) && ecrit == n;
+    if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+    free(d);
+    if (!ok) return FALSE;
+    if (garder_maj(attendue)) return TRUE;
+    DeleteFileW(g_maj_chemin);
+    journaliser(L"Mise à jour refusée : le fichier reçu n'est pas celui annoncé.");
+    return FALSE;
+}
+
+static DWORD WINAPI chercher_maj(LPVOID p) {
+    BOOL demandee = p != NULL;
+    DWORD n;
+    char *r = telecharger(L"api.github.com", L"/repos/abiyeenzo/easy-language/releases/latest", 4u << 20, &n);
+    const char *t = r ? strstr(r, "\"tag_name\"") : NULL;
     int a, b, d, x, y, z;
-    if (!t || sscanf(t, "\"tag_name\" : \"v%d.%d.%d\"", &a, &b, &d) != 3 || sscanf(VERSION_EDITEUR, "%d.%d.%d", &x, &y, &z) != 3) {
-        PostMessageW(g_fenetre, WM_MAJ, 2, 0);
-        return 0;
-    }
-    BOOL plus = a != x ? a > x : b != y ? b > y : d > z;
-    wchar_t *numero = NULL;
-    if (plus) {
-        numero = allouer(32 * sizeof(wchar_t));
+    if (!t || sscanf(t, "\"tag_name\" : \"v%5d.%5d.%5d\"", &a, &b, &d) != 3 || sscanf(VERSION_EDITEUR, "%d.%d.%d", &x, &y, &z) != 3) {
+        if (demandee) PostMessageW(g_fenetre, WM_MAJ, 2, 0);
+    } else if (!(a != x ? a > x : b != y ? b > y : d > z)) {
+        journaliser(L"Mise à jour : déjà la dernière version.");
+        if (demandee) PostMessageW(g_fenetre, WM_MAJ, 0, 0);
+    } else {
+        wchar_t *numero = allouer(32 * sizeof(wchar_t));
         formater(numero, 32, L"%d.%d.%d", a, b, d);
+        const char *f = strstr(r, "\"name\":\"" INSTALLATEUR "\""), *suivant = f ? strstr(f + 8, "\"name\":") : NULL;
+        const char *e = f ? strstr(f, "\"digest\":\"sha256:") : NULL;
+        BOOL prete = installee() && e && (!suivant || e < suivant) && strspn(e + 17, "0123456789abcdef") == 64 && preparer_maj(numero, e + 17);
+        journaliser(prete ? L"Mise à jour %s prête." : L"Mise à jour %s disponible.", numero);
+        if (prete) InterlockedExchange(&g_maj_prete, 1);
+        PostMessageW(g_fenetre, WM_MAJ, prete ? 3 : 1, (LPARAM)numero);
     }
-    PostMessageW(g_fenetre, WM_MAJ, plus, (LPARAM)numero);
+    free(r);
+    if (!g_maj_prete) InterlockedExchange(&g_maj_cherche, 0);
     return 0;
 }
 
-void maj_chercher(void) { CloseHandle(CreateThread(NULL, 0, chercher_maj, NULL, 0, NULL)); }
+void maj_chercher(BOOL demandee) {
+    if (InterlockedExchange(&g_maj_cherche, 1)) return;
+    CloseHandle(CreateThread(NULL, 0, chercher_maj, demandee ? g_maj_chemin : NULL, 0, NULL));
+}
+
+/* L'installateur attend la fin de l'editeur, puis le rouvre si on le lui demande. */
+void maj_installer(BOOL relancer, const wchar_t *fichier) {
+    if (!g_maj_prete) return;
+    wchar_t c[3 * MAX_PATH];
+    formater(c, 3 * MAX_PATH, L"\"%s\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /attendre=%lu%s", g_maj_chemin, (unsigned long)GetCurrentProcessId(), relancer ? L" /relancer=1" : L"");
+    if (relancer && fichier[0]) { size_t k = wcslen(c); formater(c + k, 3 * MAX_PATH - k, L" \"/fichier=%s\"", fichier); }
+    STARTUPINFOW si = {.cb = sizeof(si)};
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(g_maj_chemin, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        journaliser(L"Mise à jour : l'installateur ne démarre pas (code %lu)", (unsigned long)GetLastError());
+        return;
+    }
+    journaliser(L"Mise à jour lancée.");
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
 
 /* ------------------------------------------------------------------ */
 /* reglages                                                           */

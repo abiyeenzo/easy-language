@@ -5,7 +5,7 @@
 ; sont deja compiles (cf. packaging/README.md, cible "make windows").
 
 #define MyAppName "Easy Language"
-#define MyAppVersion "1.2.4"
+#define MyAppVersion "1.2.5"
 #define MyAppPublisher "AE Corporation"
 #define MyAppURL "https://github.com/abiyeenzo/easy-language"
 #define MyAppExeEditeur "easy_editeur.exe"
@@ -80,10 +80,46 @@ Root: HKCU; Subkey: "Software\Classes\EasyLanguage.Script\shell\open\command"; V
 
 [Run]
 Filename: "{app}\{#MyAppExeEditeur}"; Description: "Lancer Easy Language - Editeur"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\{#MyAppExeEditeur}"; Parameters: "{code:FichierARouvrir}"; Flags: nowait; Check: ARelancer
 
 [Code]
 const
   EnvironmentKey = 'Environment';
+  SYNCHRONIZE = $100000;
+
+function OpenProcess(Acces: Cardinal; Herite: BOOL; Numero: Cardinal): THandle; external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Objet: THandle; Delai: Cardinal): Cardinal; external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Objet: THandle): BOOL; external 'CloseHandle@kernel32.dll stdcall';
+
+{ Mise a jour lancee par l'editeur : attendre qu'il soit ferme. }
+function InitializeSetup: Boolean;
+var
+  Editeur: THandle;
+  Numero: Integer;
+begin
+  Result := True;
+  Numero := StrToIntDef(ExpandConstant('{param:attendre|0}'), 0);
+  if Numero <= 0 then
+    exit;
+  Editeur := OpenProcess(SYNCHRONIZE, False, Numero);
+  if Editeur <> 0 then
+  begin
+    Result := WaitForSingleObject(Editeur, 60000) = 0;
+    CloseHandle(Editeur);
+  end;
+end;
+
+function ARelancer: Boolean;
+begin
+  Result := ExpandConstant('{param:relancer|0}') = '1';
+end;
+
+function FichierARouvrir(Rien: string): string;
+begin
+  Result := ExpandConstant('{param:fichier|}');
+  if Result <> '' then
+    Result := '"' + Result + '"';
+end;
 
 { Ajoute Path a la variable PATH de l'utilisateur (HKCU), sans doublon. }
 procedure EnvAddPath(Path: string);

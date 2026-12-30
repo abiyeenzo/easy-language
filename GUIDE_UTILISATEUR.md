@@ -65,6 +65,10 @@ affiche "Bonjour !"
 - **Dans un terminal** : enregistrez la ligne dans un fichier `bonjour.elg`,
   puis tapez `easylang bonjour.elg` (`./easylang bonjour.elg` sous Linux).
 
+L'éditeur installé se met à jour tout seul : il télécharge la nouvelle version au
+démarrage et l'installe quand vous le fermez. Pour l'éviter, décochez **Mises à
+jour automatiques** dans le menu **Aide**.
+
 Résultat :
 
 ```resultat

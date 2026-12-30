@@ -2,6 +2,20 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [1.2.5] - 2026-12-30
+
+### Ajoute
+- L'editeur installe se met a jour tout seul : il recoit la nouvelle version au
+  demarrage, verifie son empreinte et l'installe a la fermeture. Se desactive
+  dans le menu Aide.
+
+### Corrige
+- Editeur : effacer d'un coup des lignes fautives puis corriger une faute
+  pouvait lire ou ecrire hors du document.
+- Editeur : un fichier ouvert puis raccourci, ou remplace par un fichier non
+  texte, par un autre programme est relu sans risque.
+- Editeur : repondre a un programme qui ne lit rien ne fige plus la fenetre.
+
 ## [1.2.4] - 2026-12-30
 
 ### Ajoute

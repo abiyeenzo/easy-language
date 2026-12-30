@@ -34,7 +34,13 @@ jobs:
           done
 
       - name: Cross-compiler pour Windows (interpreteur + debogueur + editeur)
-        run: cd c && make windows
+        run: cd c && make windows easy_editeur_ancien.exe
+
+      - name: Garder l'editeur ancien pour l'essai de mise a jour
+        uses: actions/upload-artifact@v4
+        with:
+          name: editeur-ancien
+          path: c/easy_editeur_ancien.exe
 
       - name: Preparer le paquet de distribution
         run: |
@@ -92,6 +98,16 @@ jobs:
       - name: Ouvrir des fichiers pieges dans l'editeur
         shell: pwsh
         run: ./packaging/essai_pieges.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Garder "$PWD\captures\pieges" -Graine ${{ github.run_number }}
+
+      - name: Recuperer l'editeur ancien
+        uses: actions/download-artifact@v4
+        with:
+          name: editeur-ancien
+          path: ancien
+
+      - name: Essayer la mise a jour automatique
+        shell: pwsh
+        run: ./packaging/essai_maj.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Ancien ancien\easy_editeur_ancien.exe -Installateur dist_installateur\EasyLanguage-installateur.exe
 
       - name: Verifier les exemples du guide
         shell: bash

@@ -56,6 +56,10 @@ SRC_EDITEUR = editeur.c editeur_dessin.c editeur_systeme.c texte.c
 easy_editeur.exe: $(SRC_EDITEUR) editeur.h texte.h ressources_editeur.o
 	$(WINCC) $(CFLAGS) -municode -mwindows -o $@ $(SRC_EDITEUR) ressources_editeur.o -static -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -lwinhttp -lshell32 -ladvapi32 -ldwmapi -lole32
 
+# Editeur qui se croit ancien, pour essayer la mise a jour (packaging/essai_maj.ps1)
+easy_editeur_ancien.exe: $(SRC_EDITEUR) editeur.h texte.h ressources_editeur.o
+	$(WINCC) $(CFLAGS) -DVERSION_EDITEUR='"0.0.1"' -municode -mwindows -o $@ $(SRC_EDITEUR) ressources_editeur.o -static -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -lwinhttp -lshell32 -ladvapi32 -ldwmapi -lole32
+
 # Version navigateur (site/essayer), avec Emscripten : le resultat est
 # versionne, a regenerer quand l'interpreteur ou la bibliotheque change.
 navigateur: main.c $(SRC_COMMUNS)
