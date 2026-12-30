@@ -31,19 +31,31 @@ manifeste = f"""<?xml version="1.0" encoding="utf-8"?>
     <DisplayName>{p['displayName']}</DisplayName>
     <Description xml:space="preserve">{p['description']}</Description>
     <Categories>{','.join(p['categories'])}</Categories>
-    <Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="{p['engines']['vscode']}"/></Properties>
+    <Tags>{','.join(p['keywords'])},__ext_elg</Tags>
+    <GalleryFlags>Public</GalleryFlags>
+    <Properties>
+      <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{p['engines']['vscode']}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="{p['repository']['url']}.git"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.GitHub" Value="{p['repository']['url']}.git"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Learn" Value="{p['homepage']}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Support" Value="{p['bugs']['url']}"/>
+      <Property Id="Microsoft.VisualStudio.Services.GitHubFlavoredMarkdown" Value="true"/>
+    </Properties>
+    <License>extension/LICENSE.txt</License>
     <Icon>extension/icone.png</Icon>
   </Metadata>
   <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
   <Dependencies/>
   <Assets>
     <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
+    <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>
+    <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="extension/LICENSE.txt" Addressable="true"/>
     <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/icone.png" Addressable="true"/>
   </Assets>
 </PackageManifest>
 """
 types = """<?xml version="1.0" encoding="utf-8"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="js" ContentType="application/javascript"/><Default Extension="png" ContentType="image/png"/><Default Extension="md" ContentType="text/markdown"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="js" ContentType="application/javascript"/><Default Extension="png" ContentType="image/png"/><Default Extension="txt" ContentType="text/plain"/><Default Extension="md" ContentType="text/markdown"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>
 """
 sortie = Path(sys.argv[1]) if len(sys.argv) > 1 else ici / "easy-language.vsix"
 with zipfile.ZipFile(sortie, "w", zipfile.ZIP_DEFLATED) as z:
@@ -51,4 +63,5 @@ with zipfile.ZipFile(sortie, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("[Content_Types].xml", types)
     for f in ["package.json", "langage.json", "extraits.json", "modules.json", "extension.js", "icone.png", "README.md", "syntaxes/elg.json"]:
         z.write(ici / f, f"extension/{f}")
+    z.write(ici.parent / "LICENSE", "extension/LICENSE.txt")
 print(sortie)
