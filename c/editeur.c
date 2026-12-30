@@ -286,7 +286,7 @@ static Faute *faute_ajouter(Doc *d, int ligne, const wchar_t *message, const wch
     f += d->nb_fautes++;
     f->ligne = ligne;
     f->message = _wcsdup(message);
-    f->message[0] = (wchar_t)towupper(f->message[0]);
+    f->message[0] = wcsncmp(message, L"ecrivez", 7) ? (wchar_t)towupper(f->message[0]) : L'É';
     f->correction = correction && *correction ? _wcsdup(correction) : NULL;
     return f;
 }

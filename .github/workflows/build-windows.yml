@@ -85,6 +85,10 @@ jobs:
         shell: pwsh
         run: ./packaging/essai_windows.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Capture "$PWD\editeur.png"
 
+      - name: Essayer l'editeur au clavier
+        shell: pwsh
+        run: ./packaging/essai_editeur.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Captures "$PWD\captures"
+
       - name: Verifier les exemples du guide
         shell: bash
         run: sh c/tests/verifier_guide.sh
@@ -94,7 +98,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: capture-editeur
-          path: editeur.png
+          path: |
+            editeur.png
+            captures
           if-no-files-found: ignore
 
       - name: Publier l'installateur comme artefact de build

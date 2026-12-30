@@ -2,6 +2,25 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [1.2.4] - 2026-12-30
+
+### Ajoute
+- Editeur Windows entierement refait : suggestions pendant la frappe, rappel
+  des arguments, fautes soulignees avec leur correction (Alt+Entree), creation
+  d'un `.exe` (Ctrl+Maj+B), debogueur visuel (points d'arret, ligne en cours,
+  variables), rechercher et remplacer, plan du programme, liste de toutes les
+  commandes (Ctrl+Maj+P), themes sombre et clair, taille du texte.
+- Une faute d'ecriture montre la ligne corrigee et dit quel mot changer :
+  `ecrivez 'affiche' au lieu de 'afiche'`. La correction est verifiee par
+  l'analyseur avant d'etre proposee.
+- `easylang verifier programme.elg` cherche les fautes sans executer.
+- Atelier en ligne : clavier, souris et manette tactile pour les jeux faits
+  avec `dessin`, et partage d'un programme par lien.
+- Exemples `jeux/briques.elg` et `jeux/galaxie.elg`.
+
+### Change
+- Dans l'editeur, un programme jamais enregistre se lance directement.
+
 ## [1.2.3] - 2026-12-30
 
 ### Securite

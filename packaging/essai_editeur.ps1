@@ -8,8 +8,8 @@ Add-Type -Namespace Win -Name Api -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential)] public struct R { public int g, h, d, b; }
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr f, out R r);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr f, System.Text.StringBuilder t, int n);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint quoi, int x, int y, int molette, IntPtr plus);
 '@
 [void][Win.Api]::SetProcessDPIAware()
 $echecs = 0
@@ -27,7 +27,17 @@ function Verifier($nom, $obtenu, $attendu) {
     else { Write-Host "ECHEC  $nom`n--- attendu`n$attendu`n--- obtenu`n$texte`n---"; $script:echecs++ }
 }
 
-function Touches($t, $attente = 350) { $clavier.SendKeys($t); Start-Sleep -Milliseconds $attente }
+function Touches($t, $attente = 350) { [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds $attente }
+
+# Depuis le coin haut gauche de la fenetre, ou droit si x est negatif.
+function Cliquer($x, $y, $attente = 500) {
+    [void][Win.Api]::GetWindowRect($e.MainWindowHandle, [ref]$r)
+    [void][Win.Api]::SetCursorPos($(if ($x -lt 0) { $r.d + $x } else { $r.g + $x }), $r.h + $y)
+    Start-Sleep -Milliseconds 150
+    [Win.Api]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+    [Win.Api]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds $attente
+}
 
 function Capturer($nom) {
     if (-not $Captures) { return }
@@ -138,6 +148,16 @@ Capturer '14-erreur'
 Touches '^+p' 500
 Touches 'theme' 500
 Touches '{ENTER}' 500
+
+# a la souris : Lancer, puis un fichier de la liste
+Ouvrir 'souris.elg' "importe os`nos.ecrire_fichier(`"vu.txt`" `"oui`")`naffiche `"fini`"`n"
+Cliquer -60 54 2000
+Verifier 'bouton Lancer' (Get-Content (Join-Path $travail 'vu.txt') -ErrorAction SilentlyContinue) 'oui'
+Cliquer 80 126 800
+$e.Refresh()
+Verifier 'clic sur un fichier' ($e.MainWindowTitle -like '*cadeau.elg*') 'True'
+Cliquer 243 126 500
+Capturer '16-souris'
 
 Ouvrir 'garder.elg' "affiche 1`n"
 Touches '^{END}affiche 2' 400

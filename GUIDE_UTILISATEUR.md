@@ -61,7 +61,7 @@ make linux
 affiche "Bonjour !"
 ```
 
-- **Dans l'éditeur Windows** : appuyez sur **F5**.
+- **Dans l'éditeur Windows** : cliquez sur **Lancer**, ou appuyez sur **F5**.
 - **Dans un terminal** : enregistrez la ligne dans un fichier `bonjour.elg`,
   puis tapez `easylang bonjour.elg` (`./easylang bonjour.elg` sous Linux).
 
@@ -163,7 +163,7 @@ En 2030, vous aurez 25 ans
 
 (À l'écran, vos réponses et vos retours à la ligne apparaissent aussi.)
 
-Dans l'éditeur Windows, tapez la réponse dans le champ **Entree**, en bas.
+Dans l'éditeur Windows, tapez la réponse en bas du panneau **Résultat**, puis Entrée.
 
 ## 6. Décider avec si
 
@@ -574,6 +574,8 @@ Language :
 easylang construire jeu.elg
 ```
 
+Dans l'éditeur Windows, le bouton **Créer un .exe** fait la même chose.
+
 Sous Windows vous obtenez `jeu.exe`, prêt à envoyer. Il contient votre programme
 et ses modules, mais pas les images : envoyez-les avec, dans le même dossier. Il
 fonctionne sur le même système que le vôtre (un `.exe` fait sous Windows marche
@@ -592,8 +594,19 @@ vous envoie.
 
 ## 19. Au secours, ça ne marche pas
 
-Lisez le message : il donne le **numéro de la ligne** et recopie la ligne en
-cause.
+Lisez le message : il donne le **numéro de la ligne**, recopie la ligne en
+cause et, quand c'est possible, propose la ligne corrigée :
+
+```text
+Erreur ligne 1: ecrivez 'affiche' au lieu de 'afiche'
+    1 | afiche "Bonjour"
+Essayez plutot :
+    1 | affiche "Bonjour"
+```
+
+Dans l'éditeur Windows, la faute est soulignée pendant que vous écrivez : placez
+le curseur dessus et cliquez sur **Corriger** (ou **Alt+Entrée**). En terminal,
+`easylang verifier programme.elg` cherche les fautes sans lancer le programme.
 
 | Message | Ce qu'il faut faire |
 |---|---|
@@ -609,8 +622,10 @@ cause.
 Autres pièges fréquents : oublier `:` en fin de ligne, oublier le décalage de
 4 espaces, ou écrire `=` au lieu de `==` dans un `si`.
 
-**Avancer pas à pas.** Dans l'éditeur Windows, **F6** lance le débogueur, qui
-s'arrête à chaque ligne. En terminal : `easy_debogueur programme.elg`.
+**Avancer pas à pas.** Dans l'éditeur Windows, cliquez à gauche d'un numéro de
+ligne pour y poser un point d'arrêt, puis sur **Déboguer** (**F6**). **F10** passe
+à la ligne suivante, **F7** continue jusqu'au prochain point d'arrêt, et les
+variables s'affichent en bas. En terminal : `easy_debogueur programme.elg`.
 
 | Commande | Effet |
 |---|---|

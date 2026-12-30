@@ -22,7 +22,8 @@ static const Couleur CLAIR[T_NB] = {
     [T_SYNTAXE + C_CONSTANTE] = 0xB4461A, [T_SYNTAXE + C_MODULE] = 0x8A6000, [T_SYNTAXE + C_OPERATEUR] = 0x5A4F6B,
 };
 const Couleur *g_theme = SOMBRE;
-void dessin_theme(BOOL sombre) { g_theme = sombre ? SOMBRE : CLAIR; }
+static int g_force_ombre;
+void dessin_theme(BOOL sombre) { g_force_ombre = sombre ? 90 : 30; g_theme = sombre ? SOMBRE : CLAIR; }
 
 int g_dpi = 96, g_car = 8, g_ligne = 20, g_monte = 2;
 int dp(int x) { return MulDiv(x, g_dpi, 96); }
@@ -191,7 +192,7 @@ void ombre(RECT r) {
             int dx = x < r.left ? r.left - x : x >= r.right ? x - r.right + 1 : 0;
             if (!dx && !dy) { x = r.right - 1; continue; }
             float d = 1 - sqrtf((float)(dx * dx + dy * dy)) / (float)e;
-            if (d > 0) point(x, y, 0, (int)(d * d * 90));
+            if (d > 0) point(x, y, 0, (int)(d * d * g_force_ombre));
         }
     }
 }

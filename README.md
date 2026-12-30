@@ -64,36 +64,36 @@ Commandes du debogueur : `n` (suivant), `c` (continuer), `ba <ligne>` /
 `br <ligne>` (ajouter/retirer un point d'arret), `v` (variables),
 `p <nom>` (une variable), `q` (quitter).
 
-L'éditeur graphique (`c/easy_editeur.exe`) est écrit en Win32 C pur
-(RichEdit pour la coloration syntaxique, `CreateProcess`/pipes pour
-lancer `easylang.exe`/`easy_debogueur.exe`) : F5 = lancer, F6 =
-déboguer, Ctrl+F = rechercher, Ctrl+N = nouvel onglet, Ctrl+W = fermer
-l'onglet. Une seule barre en haut (le menu ; l'ancienne barre d'outils a
-été retirée, ses actions restent accessibles par le menu et les
-raccourcis) et une barre d'état en bas (état de l'exécution en cours,
-ligne/colonne du curseur) encadrent trois zones :
+L'éditeur graphique (`c/easy_editeur.exe`) est écrit en Win32 C pur, sans
+bibliothèque : une seule fenêtre, dessinée en GDI. Il lance `easylang.exe` et
+`easy_debogueur.exe`, qui doivent être dans le même dossier.
 
-- **Numéros de ligne** à gauche de l'éditeur (retour à la ligne
-  automatique désactivé pour qu'une ligne logique reste une ligne
-  visuelle, condition pour que les numéros restent alignés).
-- **Plusieurs fichiers ouverts en onglets** (jusqu'à 20) : Nouveau/Ouvrir
-  ajoutent un onglet plutôt que de remplacer le fichier en cours ; ouvrir
-  un fichier déjà ouvert bascule sur son onglet au lieu d'en dupliquer
-  un ; un `*` dans le titre de l'onglet signale des modifications non
-  enregistrées, avec confirmation à la fermeture (Ctrl+W).
-- **Arborescence** dans une barre latérale, ouverte par défaut sur le
-  dossier de l'exécutable (donc toujours peuplée, contrairement au
-  dossier courant d'une appli GUI lancée par raccourci, imprévisible) ;
-  bascule sur le dossier du fichier ouvert dès qu'on en ouvre un.
-  `[dossier]` pour naviguer, `fichier.elg` pour l'ouvrir directement.
+- **Écrire** : suggestions pendant la frappe (Tab pour accepter), rappel des
+  arguments d'une fonction, parenthèses et guillemets fermés tout seuls.
+- **Corriger** : les fautes sont soulignées sans lancer le programme, et
+  Alt+Entrée applique la correction proposée. F8 va à la faute suivante.
+- **Lancer** : F5, Maj+F5 pour arrêter. Le panneau du bas montre le résultat
+  et envoie les réponses à `demande`.
+- **Déboguer** : un clic à gauche du numéro de ligne (ou F9) pose un point
+  d'arrêt, F6 démarre, F10 avance d'une ligne, F7 continue. Les variables
+  s'affichent dans le panneau du bas.
+- **Créer un .exe** : Ctrl+Maj+B, l'équivalent de `easylang construire`.
+- **Se déplacer** : onglets, fichiers du dossier, fonctions du programme,
+  Ctrl+F pour rechercher, Ctrl+H pour remplacer, Ctrl+Maj+P pour toutes les
+  commandes.
+- **Affichage** : thème sombre ou clair, taille du texte (Ctrl + et Ctrl -).
 
-Menu Fichier > Fichiers récents (jusqu'à 8, persistés par utilisateur
-dans le registre Windows, HKCU) pour rouvrir rapidement un script. Il
-vérifie automatiquement (via l'API GitHub Releases, en tâche de fond, au
-démarrage) si une nouvelle version est disponible, et propose d'ouvrir la
-page de téléchargement le cas échéant (menu Aide > Vérifier les mises à
-jour pour relancer la vérification manuellement) ; aucun téléchargement
-ni exécution automatique, l'utilisateur choisit toujours.
+| Fichier | Rôle |
+|---|---|
+| `c/editeur.c` | fenêtre, commandes, clavier et souris |
+| `c/editeur_dessin.c` | thèmes, polices, formes |
+| `c/editeur_systeme.c` | fichiers, processus, réglages, journal |
+| `c/texte.c` | texte, couleurs, suggestions (testé aussi sous Linux) |
+
+L'éditeur demande à GitHub, au démarrage, s'il existe une nouvelle version, et
+propose d'ouvrir la page de téléchargement. Il ne télécharge et n'exécute rien
+seul. `packaging/essai_editeur.ps1` le pilote au clavier sous Windows à chaque
+envoi sur `main`.
 
 **Journal (logs).** L'éditeur n'a pas de console visible : les erreurs
 (échec d'ouverture/enregistrement, échec de lancement) et un
@@ -102,8 +102,7 @@ consignés, horodatés, dans `%APPDATA%\EasyLanguage\editeur.log`,
 accessible depuis Aide > Voir le journal. Utile pour diagnostiquer un
 problème à distance sans accès à la machine.
 
-Il ne se compile que pour Windows et doit rester dans le même dossier
-que les deux autres `.exe`.
+Il ne se compile que pour Windows.
 
 Les trois `.exe` embarquent le logo du langage (`packaging/icone.ico`,
 compilé via `c/ressources.rc`). Le script `packaging/associer_fichiers.ps1`
