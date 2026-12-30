@@ -20,8 +20,12 @@ Toutes les versions notables du projet sont documentees ici.
   fichier, qui survit a une coupure pendant l'ecriture).
 
 ### Modifie
-- Fonctions et boucles sont compilees avant d'etre lancees : environ deux fois
-  plus rapides.
+- Fonctions, boucles et `essaie` sont compiles avant d'etre lances : le plus
+  souvent deux a cinq fois plus rapides (voir Performance dans le README).
+- `s += "..."` agrandit le texte sur place : construire un texte d'un million de
+  morceaux est immediat.
+- Retirer le premier element d'une liste ne deplace plus tous les autres.
+- Un texte ne peut plus depasser 1 Go.
 - Textes accentues : les parcourir lettre par lettre ne ralentit plus avec la
   longueur (40 000 lettres : 7,8 s avant, 0,14 s maintenant).
 - Ajouts repetes a un texte environ quatre fois plus rapides, boucles et

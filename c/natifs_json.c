@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "erreur.h"
+#include "interpreteur.h"
 #include "memoire.h"
 #include "utf8.h"
 
@@ -239,7 +240,7 @@ static const char *ecrire_valeur(Tampon *t, Valeur v, int profondeur) {
 
 Valeur natifs_json_appeler(const char *nom, Valeur *args, int nb_args, int ligne) {
     if (nb_args != 1) erreur_levee_f(ligne, "'%s' attend 1 argument", nom);
-    if (strcmp(nom, "json_lire") == 0) {
+    if (NOM_EST(nom, "json_lire")) {
         if (args[0].type != V_TEXTE) erreur_lever(ligne, "json.lire attend du texte");
         const char *s = args[0].comme.texte;
         Lecteur l = {s, s, s + texte_entete(s)->octets, ligne, {NULL, 0, 0}};

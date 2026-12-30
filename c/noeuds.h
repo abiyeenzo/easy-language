@@ -92,6 +92,7 @@ struct Noeud {
        bloc n'est pas compilable ; code_essaye evite de recommencer. */
     struct Code *code;
     int code_essaye;
+    Noeud *enveloppe; /* fonction_def : natif a appeler directement, ou NULL */
 
     /* importation : 1 si "importe nom" (sans chemin, bibliotheque standard
        fournie avec l'executable), 0 si "importe "chemin.elg"" (fichier de

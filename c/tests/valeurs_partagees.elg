@@ -1,0 +1,88 @@
+# textes agrandis sur place : aucun autre exemplaire ne doit bouger
+soit s = "a"
+s += "b"
+soit t = s
+s += "c"
+affiche s t
+soit l = []
+pour i de 1 jusqua 3 alors:
+    s += "x"
+    ajoute(l, s)
+affiche l
+soit d = {}
+fonction f(p):
+    soit q = p + "1"
+    soit r = q
+    q += "2"
+    d[q] = q
+    q += "3"
+    ajoute(l, q)
+    r += "z"
+    q = q + "a" + q + r
+    retourne [p, q, r]
+affiche f("p") d l
+fonction g(p):
+    p += "!"
+    retourne p
+soit m = "mot"
+m += "s"
+affiche g(m) m
+fonction change():
+    m = "autre"
+    retourne "fin"
+pour i de 1 jusqua 2 alors:
+    m = m + "-" + change()
+affiche m
+m = "mot"
+pour i de 1 jusqua 2 alors:
+    m += change()
+affiche m
+fonction bcl():
+    soit n = 0
+    pour i de 1 jusqua 5 alors:
+        essaie:
+            essaie:
+                si i == 2 alors:
+                    continue
+                si i == 4 alors:
+                    arrete
+                leve(f"e{i}")
+            attrape e:
+                n += 1
+                leve(e + "+")
+        attrape e:
+            affiche "vu" e n
+    essaie:
+        essaie:
+            retourne [n, "sorti"]
+        attrape e:
+            affiche "jamais"
+    attrape e:
+        affiche "jamais"
+affiche bcl()
+fonction rec(n):
+    essaie:
+        si n == 0 alors:
+            leve("fond")
+        retourne rec(n - 1) + 1
+    attrape e:
+        leve(e + texte(n))
+essaie:
+    affiche rec(6)
+attrape e:
+    affiche e
+soit file = []
+pour i de 1 jusqua 10 alors:
+    ajoute(file, i)
+pour i de 1 jusqua 40 alors:
+    ajoute(file, retire(file, 0) + 10)
+    si i % 7 == 0 alors:
+        ajoute(file, retire(file, 2))
+affiche file
+fonction inf(n):
+    retourne inf(n + 1)
+essaie:
+    inf(0)
+attrape e:
+    affiche e
+affiche g("encore")

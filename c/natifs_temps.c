@@ -38,61 +38,61 @@ int natifs_temps_est(const char *nom) {
 }
 
 Valeur natifs_temps_appeler(const char *nom, Valeur *args, int nb_args, int ligne) {
-    if (strcmp(nom, "maintenant") == 0) {
+    if (NOM_EST(nom, "maintenant")) {
         if (nb_args != 0) interpreteur_erreur(ligne, "'maintenant' n'attend aucun argument");
         return valeur_entier((int64_t)time(NULL));
     }
 
-    if (strcmp(nom, "annee") == 0) {
+    if (NOM_EST(nom, "annee")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'annee' attend 1 argument: horodatage");
         exiger_horodatage(args[0], ligne, "annee");
         struct tm t = obtenir_tm(args[0], ligne);
         return valeur_entier(t.tm_year + 1900);
     }
 
-    if (strcmp(nom, "mois") == 0) {
+    if (NOM_EST(nom, "mois")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'mois' attend 1 argument: horodatage");
         exiger_horodatage(args[0], ligne, "mois");
         struct tm t = obtenir_tm(args[0], ligne);
         return valeur_entier(t.tm_mon + 1);
     }
 
-    if (strcmp(nom, "jour") == 0) {
+    if (NOM_EST(nom, "jour")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'jour' attend 1 argument: horodatage");
         exiger_horodatage(args[0], ligne, "jour");
         struct tm t = obtenir_tm(args[0], ligne);
         return valeur_entier(t.tm_mday);
     }
 
-    if (strcmp(nom, "heure") == 0) {
+    if (NOM_EST(nom, "heure")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'heure' attend 1 argument: horodatage");
         exiger_horodatage(args[0], ligne, "heure");
         struct tm t = obtenir_tm(args[0], ligne);
         return valeur_entier(t.tm_hour);
     }
 
-    if (strcmp(nom, "minute") == 0) {
+    if (NOM_EST(nom, "minute")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'minute' attend 1 argument: horodatage");
         exiger_horodatage(args[0], ligne, "minute");
         struct tm t = obtenir_tm(args[0], ligne);
         return valeur_entier(t.tm_min);
     }
 
-    if (strcmp(nom, "seconde") == 0) {
+    if (NOM_EST(nom, "seconde")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'seconde' attend 1 argument: horodatage");
         exiger_horodatage(args[0], ligne, "seconde");
         struct tm t = obtenir_tm(args[0], ligne);
         return valeur_entier(t.tm_sec);
     }
 
-    if (strcmp(nom, "jour_semaine") == 0) {
+    if (NOM_EST(nom, "jour_semaine")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'jour_semaine' attend 1 argument: horodatage");
         exiger_horodatage(args[0], ligne, "jour_semaine");
         struct tm t = obtenir_tm(args[0], ligne);
         return valeur_entier(t.tm_wday);
     }
 
-    if (strcmp(nom, "formater") == 0) {
+    if (NOM_EST(nom, "formater")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'formater' attend 2 arguments: horodatage et motif");
         exiger_horodatage(args[0], ligne, "formater");
         if (args[1].type != V_TEXTE) interpreteur_erreur(ligne, "'formater' attend un motif texte");

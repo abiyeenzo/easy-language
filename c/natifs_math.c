@@ -85,14 +85,14 @@ int natifs_math_est(const char *nom) {
 }
 
 Valeur natifs_math_appeler(const char *nom, Valeur *args, int nb_args, int ligne) {
-    if (strcmp(nom, "racine") == 0) {
+    if (NOM_EST(nom, "racine")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'racine' attend 1 argument");
         exiger_nombre(args[0], ligne, "racine");
         double x = valeur_comme_reel(args[0]);
         if (x < 0) interpreteur_erreur(ligne, "racine() d'un nombre negatif");
         return valeur_reel(sqrt(x));
     }
-    if (strcmp(nom, "puissance") == 0) {
+    if (NOM_EST(nom, "puissance")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'puissance' attend 2 arguments");
         exiger_nombre(args[0], ligne, "puissance");
         exiger_nombre(args[1], ligne, "puissance");
@@ -101,22 +101,22 @@ Valeur natifs_math_appeler(const char *nom, Valeur *args, int nb_args, int ligne
         }
         return valeur_reel(pow(valeur_comme_reel(args[0]), valeur_comme_reel(args[1])));
     }
-    if (strcmp(nom, "sin") == 0) {
+    if (NOM_EST(nom, "sin")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'sin' attend 1 argument");
         exiger_nombre(args[0], ligne, "sin");
         return valeur_reel(sin(valeur_comme_reel(args[0])));
     }
-    if (strcmp(nom, "cos") == 0) {
+    if (NOM_EST(nom, "cos")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'cos' attend 1 argument");
         exiger_nombre(args[0], ligne, "cos");
         return valeur_reel(cos(valeur_comme_reel(args[0])));
     }
-    if (strcmp(nom, "tan") == 0) {
+    if (NOM_EST(nom, "tan")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'tan' attend 1 argument");
         exiger_nombre(args[0], ligne, "tan");
         return valeur_reel(tan(valeur_comme_reel(args[0])));
     }
-    if (strcmp(nom, "abs") == 0) {
+    if (NOM_EST(nom, "abs")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'abs' attend 1 argument");
         exiger_nombre(args[0], ligne, "abs");
         if (args[0].type == V_ENTIER) {
@@ -126,49 +126,49 @@ Valeur natifs_math_appeler(const char *nom, Valeur *args, int nb_args, int ligne
         }
         return valeur_reel(fabs(args[0].comme.reel));
     }
-    if (strcmp(nom, "plancher") == 0) {
+    if (NOM_EST(nom, "plancher")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'plancher' attend 1 argument");
         exiger_nombre(args[0], ligne, "plancher");
         if (args[0].type == V_ENTIER) return args[0];
         return valeur_entier(interpreteur_reel_vers_entier(floor(args[0].comme.reel), ligne));
     }
-    if (strcmp(nom, "plafond") == 0) {
+    if (NOM_EST(nom, "plafond")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'plafond' attend 1 argument");
         exiger_nombre(args[0], ligne, "plafond");
         if (args[0].type == V_ENTIER) return args[0];
         return valeur_entier(interpreteur_reel_vers_entier(ceil(args[0].comme.reel), ligne));
     }
-    if (strcmp(nom, "arrondi") == 0) {
+    if (NOM_EST(nom, "arrondi")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'arrondi' attend 1 argument");
         exiger_nombre(args[0], ligne, "arrondi");
         if (args[0].type == V_ENTIER) return args[0];
         return valeur_entier(interpreteur_reel_vers_entier(round(args[0].comme.reel), ligne));
     }
-    if (strcmp(nom, "log") == 0) {
+    if (NOM_EST(nom, "log")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'log' attend 1 argument");
         exiger_nombre(args[0], ligne, "log");
         double x = valeur_comme_reel(args[0]);
         if (x <= 0) interpreteur_erreur(ligne, "log() d'un nombre non positif");
         return valeur_reel(log(x));
     }
-    if (strcmp(nom, "exp") == 0) {
+    if (NOM_EST(nom, "exp")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'exp' attend 1 argument");
         exiger_nombre(args[0], ligne, "exp");
         return valeur_reel(exp(valeur_comme_reel(args[0])));
     }
-    if (strcmp(nom, "pi") == 0) {
+    if (NOM_EST(nom, "pi")) {
         if (nb_args != 0) interpreteur_erreur(ligne, "'pi' n'attend aucun argument");
         return valeur_reel(3.14159265358979323846);
     }
-    if (strcmp(nom, "e") == 0) {
+    if (NOM_EST(nom, "e")) {
         if (nb_args != 0) interpreteur_erreur(ligne, "'e' n'attend aucun argument");
         return valeur_reel(2.71828182845904523536);
     }
-    if (strcmp(nom, "alea") == 0) {
+    if (NOM_EST(nom, "alea")) {
         if (nb_args != 0) interpreteur_erreur(ligne, "'alea' n'attend aucun argument");
         return valeur_reel((double)(alea_suivant() >> 11) * 0x1.0p-53);
     }
-    if (strcmp(nom, "alea_entier") == 0) {
+    if (NOM_EST(nom, "alea_entier")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'alea_entier' attend 2 arguments");
         exiger_nombre(args[0], ligne, "alea_entier");
         exiger_nombre(args[1], ligne, "alea_entier");
@@ -177,13 +177,13 @@ Valeur natifs_math_appeler(const char *nom, Valeur *args, int nb_args, int ligne
         if (b < a) interpreteur_erreur(ligne, "alea_entier(a b) attend a <= b");
         return valeur_entier((int64_t)((uint64_t)a + alea_jusqua((uint64_t)b - (uint64_t)a)));
     }
-    if (strcmp(nom, "min") == 0) {
+    if (NOM_EST(nom, "min")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'min' attend 2 arguments");
         exiger_nombre(args[0], ligne, "min");
         exiger_nombre(args[1], ligne, "min");
         return valeur_comparer(args[0], args[1]) <= 0 ? args[0] : args[1];
     }
-    if (strcmp(nom, "max") == 0) {
+    if (NOM_EST(nom, "max")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'max' attend 2 arguments");
         exiger_nombre(args[0], ligne, "max");
         exiger_nombre(args[1], ligne, "max");

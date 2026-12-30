@@ -3,6 +3,7 @@
 cd "$(dirname "$0")" || exit 1
 elg=$(cd .. && pwd)/easylang
 modules=$(cd ../../modules && pwd)
+ici=$(pwd)
 d=$(mktemp -d) || exit 1
 trap 'rm -rf "$d"' EXIT
 cd "$d" || exit 1
@@ -141,5 +142,6 @@ s.serve_forever()' > port &
     attendre "module installe et protege" "2.5" "$("$elg" --protege m.elg 2>&1)"
     kill "$serveur"
 fi
+attendre "textes agrandis, essaie imbriques, files" "$(cat "$ici/valeurs_partagees.attendu")" "$("$elg" "$ici/valeurs_partagees.elg" 2>&1)"
 echo "Programmes : $((total - echecs))/$total verifications reussies"
 [ "$echecs" -eq 0 ]

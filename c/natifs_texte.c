@@ -37,8 +37,21 @@ int natifs_texte_est(const char *nom) {
     return 0;
 }
 
+/* Premiere apparition du motif, ou NULL. Une lettre rare est vite trouvee par
+   memchr ; si les fausses pistes s'accumulent, strstr garantit un temps
+   lineaire. Les deux textes se terminent par un zero. */
+static const char *trouver(const char *p, const char *fin, const char *motif, size_t n) {
+    for (int essais = 0; essais < 8; essais++) {
+        if ((size_t)(fin - p) < n) return NULL;
+        p = memchr(p, motif[0], (size_t)(fin - p) - n + 1);
+        if (!p || memcmp(p, motif, n) == 0) return p;
+        p++;
+    }
+    return n == 1 ? memchr(p, motif[0], (size_t)(fin - p)) : strstr(p, motif);
+}
+
 Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int ligne) {
-    if (strcmp(nom, "decouper") == 0) {
+    if (NOM_EST(nom, "decouper")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'decouper' attend 2 arguments: texte et separateur");
         exiger_texte(args[0], ligne, "decouper");
         exiger_texte(args[1], ligne, "decouper");
@@ -46,39 +59,37 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         const char *sep = args[1].comme.texte;
         size_t sep_len = strlen(sep);
         Valeur resultat = valeur_liste_vide();
+        Valeur (*creer)(const char *, size_t) = texte_est_ascii(source) ? valeur_texte_ascii : valeur_texte_n;
         if (sep_len == 0) interpreteur_erreur(ligne, "'decouper' attend un separateur non vide");
-        const char *debut = source;
-        const char *trouve;
-        while ((trouve = strstr(debut, sep)) != NULL) {
-            char *morceau = memoire_allouer((size_t)(trouve - debut) + 1);
-            memcpy(morceau, debut, (size_t)(trouve - debut));
-            morceau[trouve - debut] = '\0';
-            liste_ajoute(resultat.comme.liste, valeur_texte(morceau));
-            free(morceau);
+        const char *debut = source, *fin = source + strlen(source), *trouve;
+        while ((trouve = trouver(debut, fin, sep, sep_len)) != NULL) {
+            liste_ajoute(resultat.comme.liste, creer(debut, (size_t)(trouve - debut)));
             debut = trouve + sep_len;
         }
-        liste_ajoute(resultat.comme.liste, valeur_texte(debut));
+        liste_ajoute(resultat.comme.liste, creer(debut, (size_t)(fin - debut)));
         return resultat;
     }
 
-    if (strcmp(nom, "joindre") == 0) {
+    if (NOM_EST(nom, "joindre")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'joindre' attend 2 arguments: liste et separateur");
         if (args[0].type != V_LISTE) interpreteur_erreur(ligne, "'joindre' attend une liste en premier argument");
         exiger_texte(args[1], ligne, "joindre");
         Liste *l = args[0].comme.liste;
         const char *sep = args[1].comme.texte;
         size_t sep_len = strlen(sep);
-        size_t taille = 0, ecrit = 0;
-        char **parties = memoire_allouer(sizeof(char *) * (size_t)l->compte);
+        size_t taille = 1, ecrit = 0;
+        char **parties = memoire_allouer(sizeof(char *) * (size_t)l->compte); /* NULL : deja un texte */
         for (int i = 0; i < l->compte; i++) {
-            parties[i] = valeur_formater(l->elements[i]);
-            taille += strlen(parties[i]) + sep_len;
+            Valeur v = l->elements[i];
+            parties[i] = v.type == V_TEXTE ? NULL : valeur_formater(v);
+            taille += (parties[i] ? strlen(parties[i]) : texte_entete(v.comme.texte)->octets) + sep_len;
         }
         char *resultat = memoire_allouer(taille);
         for (int i = 0; i < l->compte; i++) {
             if (i > 0) { memcpy(resultat + ecrit, sep, sep_len); ecrit += sep_len; }
-            size_t n = strlen(parties[i]);
-            memcpy(resultat + ecrit, parties[i], n);
+            const char *partie = parties[i] ? parties[i] : l->elements[i].comme.texte;
+            size_t n = parties[i] ? strlen(partie) : texte_entete(partie)->octets;
+            memcpy(resultat + ecrit, partie, n);
             ecrit += n;
             free(parties[i]);
         }
@@ -88,7 +99,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         return v;
     }
 
-    if (strcmp(nom, "remplacer") == 0) {
+    if (NOM_EST(nom, "remplacer")) {
         if (nb_args != 3) interpreteur_erreur(ligne, "'remplacer' attend 3 arguments: texte, ancien et nouveau");
         exiger_texte(args[0], ligne, "remplacer");
         exiger_texte(args[1], ligne, "remplacer");
@@ -100,39 +111,54 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         if (ancien_len == 0) return valeur_texte(source);
 
         size_t nouveau_len = strlen(nouveau);
-        size_t occurrences = 0;
-        const char *p = source;
-        while ((p = strstr(p, ancien)) != NULL) {
-            occurrences++;
-            p += ancien_len;
-        }
-        size_t taille = strlen(source) + occurrences * (nouveau_len > ancien_len ? nouveau_len - ancien_len : 0) + 1;
-        char *resultat = memoire_allouer(taille);
-        char *ecriture = resultat;
-        const char *debut = source;
-        const char *trouve;
-        while ((trouve = strstr(debut, ancien)) != NULL) {
-            memcpy(ecriture, debut, (size_t)(trouve - debut));
-            ecriture += trouve - debut;
-            memcpy(ecriture, nouveau, nouveau_len);
-            ecriture += nouveau_len;
+        const char *debut = source, *fin = source + strlen(source), *trouve;
+        size_t capacite = (size_t)(fin - source) + nouveau_len + 32, ecrit = 0;
+        char *resultat = memoire_allouer(capacite);
+        while ((trouve = trouver(debut, fin, ancien, ancien_len)) != NULL) {
+            size_t n = (size_t)(trouve - debut), reste = (size_t)(fin - trouve);
+            if (ecrit + n + nouveau_len + reste > capacite) {
+                capacite = (ecrit + n + nouveau_len + reste) * 2;
+                resultat = memoire_reallouer(resultat, capacite);
+            }
+            memcpy(resultat + ecrit, debut, n);
+            memcpy(resultat + ecrit + n, nouveau, nouveau_len);
+            ecrit += n + nouveau_len;
             debut = trouve + ancien_len;
         }
-        strcpy(ecriture, debut);
-        Valeur v = valeur_texte(resultat);
+        memcpy(resultat + ecrit, debut, (size_t)(fin - debut));
+        int ascii = texte_est_ascii(source) && texte_est_ascii(nouveau);
+        Valeur v = (ascii ? valeur_texte_ascii : valeur_texte_n)(resultat, ecrit + (size_t)(fin - debut));
         free(resultat);
         return v;
     }
 
-    if (strcmp(nom, "majuscules") == 0 || strcmp(nom, "minuscules") == 0) {
+    if (NOM_EST(nom, "majuscules") || NOM_EST(nom, "minuscules")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'majuscules' et 'minuscules' attendent 1 argument: texte");
         exiger_texte(args[0], ligne, nom);
         int vers_maj = strcmp(nom, "majuscules") == 0;
         const char *source = args[0].comme.texte;
         size_t taille = strlen(source), ecrit = 0;
+        if (texte_est_ascii(source)) {
+            const unsigned char premiere = vers_maj ? 'a' : 'A';
+            char lettre[2] = {0};
+            Valeur v = taille > 1 ? valeur_texte_ascii(source, taille) : valeur_rien();
+            char *dehors = taille > 1 ? v.comme.texte : lettre;
+            for (size_t i = 0; i < taille; i++) {
+                unsigned char c = (unsigned char)source[i];
+                dehors[i] = (char)(c ^ (((unsigned char)(c - premiere) < 26) << 5));
+            }
+            return taille > 1 ? v : valeur_texte_ascii(lettre, taille);
+        }
         char *resultat = memoire_allouer(taille * 2 + 4);
         for (size_t i = 0; i < taille;) {
             int32_t code;
+            unsigned char c = (unsigned char)source[i];
+            if (c < 0x80) {
+                int lettre = (unsigned char)(c - (vers_maj ? 'a' : 'A')) < 26;
+                resultat[ecrit++] = (char)(lettre ? c ^ 0x20 : c);
+                i++;
+                continue;
+            }
             int n = utf8_lire(source + i, taille - i, &code);
             if (code < 0) resultat[ecrit++] = source[i];
             else ecrit += (size_t)utf8_ecrire(vers_maj ? utf8_majuscule(code) : utf8_minuscule(code), resultat + ecrit);
@@ -143,7 +169,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         return v;
     }
 
-    if (strcmp(nom, "rogner") == 0) {
+    if (NOM_EST(nom, "rogner")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'rogner' attend 1 argument: texte");
         exiger_texte(args[0], ligne, "rogner");
         const char *source = args[0].comme.texte;
@@ -159,7 +185,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         return v;
     }
 
-    if (strcmp(nom, "commence_par") == 0) {
+    if (NOM_EST(nom, "commence_par")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'commence_par' attend 2 arguments: texte et prefixe");
         exiger_texte(args[0], ligne, "commence_par");
         exiger_texte(args[1], ligne, "commence_par");
@@ -168,7 +194,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         return valeur_booleen(strncmp(args[0].comme.texte, args[1].comme.texte, len_prefixe) == 0);
     }
 
-    if (strcmp(nom, "finit_par") == 0) {
+    if (NOM_EST(nom, "finit_par")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'finit_par' attend 2 arguments: texte et suffixe");
         exiger_texte(args[0], ligne, "finit_par");
         exiger_texte(args[1], ligne, "finit_par");
@@ -178,7 +204,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         return valeur_booleen(strcmp(args[0].comme.texte + (len_source - len_suffixe), args[1].comme.texte) == 0);
     }
 
-    if (strcmp(nom, "sous_texte") == 0) {
+    if (NOM_EST(nom, "sous_texte")) {
         if (nb_args != 3) interpreteur_erreur(ligne, "'sous_texte' attend 3 arguments: texte, debut et fin");
         exiger_texte(args[0], ligne, "sous_texte");
         if (!valeur_est_nombre(args[1]) || !valeur_est_nombre(args[2])) {
@@ -192,7 +218,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         return valeur_texte_n(t->donnees + octet_debut, octets);
     }
 
-    if (strcmp(nom, "inverse") == 0) {
+    if (NOM_EST(nom, "inverse")) {
         if (nb_args != 1) interpreteur_erreur(ligne, "'inverse' attend 1 argument: texte");
         exiger_texte(args[0], ligne, "inverse");
         const char *source = args[0].comme.texte;
@@ -209,7 +235,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         return v;
     }
 
-    if (strcmp(nom, "position") == 0) {
+    if (NOM_EST(nom, "position")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'position' attend 2 arguments: texte et recherche");
         exiger_texte(args[0], ligne, "position");
         exiger_texte(args[1], ligne, "position");
@@ -218,7 +244,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         return valeur_entier((int64_t)utf8_compter(args[0].comme.texte, (size_t)(trouve - args[0].comme.texte)));
     }
 
-    if (strcmp(nom, "contient_texte") == 0) {
+    if (NOM_EST(nom, "contient_texte")) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'contient_texte' attend 2 arguments: texte et recherche");
         exiger_texte(args[0], ligne, "contient_texte");
         exiger_texte(args[1], ligne, "contient_texte");
