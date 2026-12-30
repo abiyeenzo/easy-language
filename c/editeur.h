@@ -11,7 +11,7 @@
 #include "texte.h"
 
 #ifndef VERSION_EDITEUR
-#define VERSION_EDITEUR "1.2.5"
+#define VERSION_EDITEUR "1.2.6"
 #endif
 #define LARGE_(s) L##s
 #define LARGE(s) LARGE_(s)
