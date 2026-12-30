@@ -195,6 +195,26 @@ s.serve_forever()' > port &
     attendre "module installe et protege" "2.5" "$("$elg" --protege m.elg 2>&1)"
     kill "$serveur"
 fi
+echo 'soit x = 1' > longueur.elg
+cat > pris.elg <<'FIN'
+soit s = "abc"
+soit l = [1 2 3]
+fonction colle():
+    s = s + longueur(l) + "z"
+fonction change(x):
+    s = 41
+    retourne 7
+colle()
+importe "longueur.elg"
+longueur = change
+colle()
+affiche s
+FIN
+attendre "natif remplace pendant un collage" "48z" "$("$elg" --protege pris.elg 2>&1)"
+grossir='importe texte comme t\nimporte json\nimporte web\nsoit l = ["aaaaaaaaaaaaaaaa"]\npour i de 1 jusqua 40 alors:\n    l = [l l]\nsoit s = "a" * 100000\n'
+for f in 'texte(l)' 'json.ecrire(l)' '"a" * 900000000' 't.remplacer(s "a" s)' 'web.echapper("<" * 100000000)'; do
+    attendre "protege, tampon : $f" "texte trop long" "$(protege "${grossir}soit r = $f\n")"
+done
 attendre "textes agrandis, essaie imbriques, files" "$(cat "$ici/valeurs_partagees.attendu")" "$("$elg" "$ici/valeurs_partagees.elg" 2>&1)"
 echo "Programmes : $((total - echecs))/$total verifications reussies"
 [ "$echecs" -eq 0 ]

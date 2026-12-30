@@ -189,7 +189,7 @@ static void ecrire_texte(Tampon *t, const char *s, size_t n) {
 static const char *ecrire_valeur(Tampon *t, Valeur v, int profondeur) {
     char nombre[64];
     if (profondeur > PROFONDEUR_JSON) return "structure trop imbriquee ou qui se contient elle-meme";
-    if (t->n > TEXTE_MAX) return "texte trop long";
+    if (t->n > memoire_tampon_max()) return "texte trop long";
     switch (v.type) {
         case V_RIEN: tampon_ajouter(t, "null", 4); return NULL;
         case V_BOOLEEN: tampon_ajouter(t, v.comme.booleen ? "true" : "false", v.comme.booleen ? 4 : 5); return NULL;

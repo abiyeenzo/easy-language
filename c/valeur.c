@@ -322,11 +322,13 @@ int valeur_egales(Valeur a, Valeur b) { return egales(a, b, 0); }
 
 /* --- affichage --- */
 
-typedef struct { char *donnees; size_t taille, capacite; } Tampon;
+typedef struct { char *donnees; size_t taille, capacite, max; int plein; } Tampon;
 
 static void tampon_ajouter(Tampon *t, const char *s, size_t n) {
+    if (t->plein || n > t->max - t->taille) { t->plein = 1; return; }
     if (t->taille + n + 1 > t->capacite) {
         t->capacite = (t->taille + n + 1) * 2;
+        if (t->capacite > t->max + 1) t->capacite = t->max + 1;
         t->donnees = memoire_reallouer(t->donnees, t->capacite);
     }
     memcpy(t->donnees + t->taille, s, n);
@@ -387,7 +389,7 @@ static void formater(Tampon *t, Valeur v, int profondeur) {
             if (l->objet.en_affichage || profondeur > PROFONDEUR_MAX) { tampon_texte(t, "[...]"); return; }
             l->objet.en_affichage = 1;
             tampon_texte(t, "[");
-            for (int i = 0; i < l->compte; i++) {
+            for (int i = 0; i < l->compte && !t->plein; i++) {
                 if (i > 0) tampon_texte(t, " ");
                 formater(t, l->elements[i], profondeur + 1);
             }
@@ -401,7 +403,7 @@ static void formater(Tampon *t, Valeur v, int profondeur) {
             d->objet.en_affichage = 1;
             tampon_texte(t, "{");
             int premier = 1;
-            for (int i = 0; i < d->utilisees; i++) {
+            for (int i = 0; i < d->utilisees && !t->plein; i++) {
                 if (!d->entrees[i].presente) continue;
                 if (!premier) tampon_texte(t, ", ");
                 premier = 0;
@@ -417,9 +419,10 @@ static void formater(Tampon *t, Valeur v, int profondeur) {
 }
 
 char *valeur_formater(Valeur v) {
-    Tampon t = {0};
+    Tampon t = {.max = memoire_tampon_max()};
     tampon_ajouter(&t, "", 0);
     formater(&t, v, 0);
+    if (t.plein) { free(t.donnees); erreur_lever(0, "texte trop long"); }
     return t.donnees;
 }
 

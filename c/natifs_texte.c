@@ -78,22 +78,29 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         const char *sep = args[1].comme.texte;
         size_t sep_len = strlen(sep);
         size_t taille = 1, ecrit = 0;
-        char **parties = memoire_allouer(sizeof(char *) * (size_t)l->compte); /* NULL : deja un texte */
-        for (int i = 0; i < l->compte; i++) {
+        int textes = 1;
+        for (int i = 0; i < l->compte && textes; i++) {
             Valeur v = l->elements[i];
-            parties[i] = v.type == V_TEXTE ? NULL : valeur_formater(v);
-            taille += (parties[i] ? strlen(parties[i]) : texte_entete(v.comme.texte)->octets) + sep_len;
+            textes = v.type == V_TEXTE;
+            if (textes) taille += texte_entete(v.comme.texte)->octets + sep_len;
         }
+        if (!textes) {
+            Valeur v = valeur_texte_tampon();
+            for (int i = 0; i < l->compte; i++) {
+                if (i > 0) v = texte_joindre(v, args[1]);
+                v = texte_joindre(v, l->elements[i]);
+            }
+            return v;
+        }
+        memoire_exiger_tampon(taille, ligne);
         char *resultat = memoire_allouer(taille);
         for (int i = 0; i < l->compte; i++) {
             if (i > 0) { memcpy(resultat + ecrit, sep, sep_len); ecrit += sep_len; }
-            const char *partie = parties[i] ? parties[i] : l->elements[i].comme.texte;
-            size_t n = parties[i] ? strlen(partie) : texte_entete(partie)->octets;
+            const char *partie = l->elements[i].comme.texte;
+            size_t n = texte_entete(partie)->octets;
             memcpy(resultat + ecrit, partie, n);
             ecrit += n;
-            free(parties[i]);
         }
-        free(parties);
         Valeur v = valeur_texte_n(resultat, ecrit);
         free(resultat);
         return v;
@@ -117,7 +124,9 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         while ((trouve = trouver(debut, fin, ancien, ancien_len)) != NULL) {
             size_t n = (size_t)(trouve - debut), reste = (size_t)(fin - trouve);
             if (ecrit + n + nouveau_len + reste > capacite) {
-                capacite = (ecrit + n + nouveau_len + reste) * 2;
+                capacite = ecrit + n + nouveau_len + reste;
+                if (capacite > memoire_tampon_max()) { free(resultat); interpreteur_erreur(ligne, "texte trop long"); }
+                capacite *= 2;
                 resultat = memoire_reallouer(resultat, capacite);
             }
             memcpy(resultat + ecrit, debut, n);
@@ -149,6 +158,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
             }
             return taille > 1 ? v : valeur_texte_ascii(lettre, taille);
         }
+        memoire_exiger_tampon(taille, ligne);
         char *resultat = memoire_allouer(taille * 2 + 4);
         for (size_t i = 0; i < taille;) {
             int32_t code;
@@ -223,6 +233,7 @@ Valeur natifs_texte_appeler(const char *nom, Valeur *args, int nb_args, int lign
         exiger_texte(args[0], ligne, "inverse");
         const char *source = args[0].comme.texte;
         size_t taille = strlen(source);
+        memoire_exiger_tampon(taille, ligne);
         char *resultat = memoire_allouer(taille);
         for (size_t i = 0; i < taille;) {
             int32_t code;

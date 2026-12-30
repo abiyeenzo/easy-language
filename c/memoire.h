@@ -40,6 +40,10 @@ extern size_t g_memoire_utilisee, g_memoire_seuil;
 /* Au-dela, une erreur est levee (0 : pas de limite). */
 #define MEMOIRE_PROTEGEE ((size_t)512 << 20)
 extern size_t g_memoire_max;
+/* Les tampons de travail ne sont pas comptes par le ramasse-miettes : leur
+   taille est bornee ici, avant de les reserver. */
+size_t memoire_tampon_max(void);
+void memoire_exiger_tampon(size_t octets, int ligne);
 void memoire_ramasser(void);
 static inline void memoire_point_sur(void) {
     if (g_memoire_utilisee > g_memoire_seuil) memoire_ramasser();

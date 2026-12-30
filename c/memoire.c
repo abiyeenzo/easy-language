@@ -52,6 +52,12 @@ void *memoire_reallouer(void *p, size_t taille) {
     return p;
 }
 
+size_t memoire_tampon_max(void) { return g_memoire_max ? g_memoire_max / 4 : TEXTE_MAX; }
+
+void memoire_exiger_tampon(size_t octets, int ligne) {
+    if (octets > memoire_tampon_max()) erreur_lever(ligne, "texte trop long");
+}
+
 char *memoire_dupliquer(const char *s) {
     size_t n = strlen(s) + 1;
     return memcpy(memoire_allouer(n), s, n);

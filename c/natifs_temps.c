@@ -98,6 +98,7 @@ Valeur natifs_temps_appeler(const char *nom, Valeur *args, int nb_args, int lign
         if (args[1].type != V_TEXTE) interpreteur_erreur(ligne, "'formater' attend un motif texte");
         struct tm t = obtenir_tm(args[0], ligne);
         size_t capacite = strlen(args[1].comme.texte) * 32 + 256;
+        memoire_exiger_tampon(capacite, ligne);
         char *tampon = memoire_allouer(capacite);
         size_t ecrit = strftime(tampon, capacite, args[1].comme.texte, &t);
         Valeur v = valeur_texte_n(tampon, ecrit);

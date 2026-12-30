@@ -503,7 +503,7 @@ _Noreturn static void debordement(int ligne) {
 static Valeur repeter_texte(Valeur texte, int64_t fois, int ligne) {
     size_t n = texte_entete(texte.comme.texte)->octets;
     if (fois <= 0 || n == 0) return valeur_texte("");
-    if ((uint64_t)fois > TEXTE_MAX / n) erreur_execution(ligne, "texte trop long");
+    if ((uint64_t)fois > memoire_tampon_max() / n) erreur_execution(ligne, "texte trop long");
     size_t total = n * (size_t)fois;
     char *r = memoire_allouer(total);
     for (size_t i = 0; i < total; i += n) memcpy(r + i, texte.comme.texte, n);

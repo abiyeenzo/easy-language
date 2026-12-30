@@ -645,7 +645,9 @@ static Resultat tourner(Code *code, Environnement *env, int base, int depart, in
     L_JOINDRE_NOM: {
         Valeur *v = environnement_chercher_cache(env, i->n->nom, &i->n->cache_niveau, &i->n->cache_indice);
         LENT;
-        *v = texte_joindre(*v, r[i->a]); /* SAUF_TEXTE_NOM l'a trouve, rien ne l'a change depuis */
+        /* un nom importe depuis la compilation a pu remplacer un natif du coeur, et changer v */
+        if (!v) inconnu("variable inconnue", i, r, env);
+        *v = v->type == V_TEXTE ? texte_joindre(*v, r[i->a]) : appliquer(OP_PLUS, *v, r[i->a], i->n->ligne);
         SUITE;
     }
     L_SAUF_TEXTE: if (r[i->b].type == V_TEXTE) SUITE; ALLER(i->a);

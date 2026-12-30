@@ -24,7 +24,9 @@ static void exiger(const char *nom, int recu, int attendu, int ligne) {
 /* Rend un texte inoffensif dans une page HTML. */
 static Valeur echapper(Valeur v) {
     char *source = valeur_formater(v);
-    char *dehors = memoire_allouer(strlen(source) * 6 + 1);
+    size_t taille = strlen(source) * 6 + 1;
+    if (taille > memoire_tampon_max()) { free(source); erreur_lever(0, "texte trop long"); }
+    char *dehors = memoire_allouer(taille);
     size_t n = 0;
     for (const char *p = source; *p; p++) {
         const char *r = *p == '&' ? "&amp;" : *p == '<' ? "&lt;" : *p == '>' ? "&gt;"
