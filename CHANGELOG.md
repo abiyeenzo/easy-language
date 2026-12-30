@@ -2,6 +2,17 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [1.2.3] - 2026-12-30
+
+### Securite
+- `web.servir` : une page d'un autre site pouvait envoyer des reponses au site
+  local avec une adresse toute prete (`http://localhost:8080/?message=...`).
+  Ces visites sont refusees, comme l'etaient deja les formulaires, et le site
+  local ne s'affiche plus dans le cadre d'un autre site.
+- Sous Linux, `base.ouvrir` et `natif.remplacer_fichier` gardent les droits du
+  fichier (un fichier prive devenait lisible par les autres comptes) et suivent
+  les liens symboliques au lieu de les remplacer.
+
 ## [1.2.2] - 2026-12-30
 
 ### Ajoute

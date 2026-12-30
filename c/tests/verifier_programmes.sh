@@ -59,6 +59,11 @@ attendre "json" '{a: [1 -2.5 vrai rien], b: é} vrai' "$("$elg" b.elg 2>&1)"
 rm t.base; "$elg" b.elg > /dev/null
 printf '["ecrire", "am' >> t.base
 printf 'importe base\naffiche base.tout(base.ouvrir("t.base"), "amis")\n' > c.elg
+printf '["prochain", 1]\n' > prive.base; chmod 600 prive.base; ln -s prive.base lien.base; echo garde > prive.base.tmp
+printf 'importe base\nbase.ajouter(base.ouvrir("lien.base"), "t", {"a": 5})\n' > g.elg; "$elg" g.elg
+attendre "base : droits gardes" "-rw------- " "$(ls -l prive.base)"
+attendre "base : lien garde" "a: 5" "$(printf 'importe base\naffiche base.tout(base.ouvrir("prive.base"), "t")\n' > g.elg; [ -L lien.base ] && "$elg" g.elg 2>&1)"
+attendre "base : fichier voisin intact" "garde" "$(cat prive.base.tmp)"
 attendre "apostrophes" "12 l'ami }" "$(printf 'soit d = {"p": 12, %snom%s: "l%sami"}\naffiche f"{d[%sp%s]} {d["nom"]} {%s}%s}"\n' "'" "'" "'" "'" "'" "'" "'" > g.elg; "$elg" g.elg 2>&1)"
 attendre "apostrophe oubliee" "non terminee" "$(printf "affiche 'a\n" > g.elg; "$elg" g.elg 2>&1)"
 printf 'RIFF\050\000\000\000WAVEfmt \020\000\000\000\001\000\001\000\100\037\000\000\100\037\000\000\001\000\010\000data\004\000\000\000\200\300\200\100' > s.wav
@@ -125,6 +130,19 @@ attendre "programme abime" "ce programme est abime" "$(./court 2>&1)"
 
 # Installation de modules, depuis un depot local
 if command -v python3 > /dev/null && command -v curl > /dev/null; then
+    printf 'importe web\nfonction page(v):\n    retourne f"recu {v[%schemin%s]} {v[%sparametres%s]}"\nweb.servir(8794 page)\n' "'" "'" "'" "'" > site.elg
+    "$elg" site.elg > /dev/null 2>&1 & serveur=$!
+    sleep 1
+    visiter() { curl -s --max-time 5 "$@"; }
+    attendre "site : visite" "recu / {a: 1}" "$(visiter 'http://localhost:8794/?a=1')"
+    attendre "site : depuis le site" "a: 1" "$(visiter -H 'Sec-Fetch-Site: same-origin' -e 'http://localhost:8794/' 'http://localhost:8794/?a=1')"
+    attendre "site : lien exterieur" "recu /b" "$(visiter -H 'Sec-Fetch-Site: cross-site' -H 'Sec-Fetch-Mode: navigate' http://localhost:8794/b)"
+    attendre "site : reponses d'ailleurs" "Visite refusee" "$(visiter -H 'Sec-Fetch-Site: cross-site' -H 'Sec-Fetch-Mode: navigate' 'http://localhost:8794/?a=1')"
+    attendre "site : image d'ailleurs" "Visite refusee" "$(visiter -H 'Sec-Fetch-Site: cross-site' -H 'Sec-Fetch-Mode: no-cors' http://localhost:8794/b)"
+    attendre "site : vieux navigateur" "Visite refusee" "$(visiter -e 'http://localhost.mechant.example/' 'http://localhost:8794/?a=1')"
+    attendre "site : formulaire d'ailleurs" "Visite refusee" "$(visiter -d a=1 -H 'Origin: https://mechant.example' http://localhost:8794/)"
+    attendre "site : pas de cadre" "X-Frame-Options" "$(visiter -i http://localhost:8794/)"
+    kill "$serveur"
     mkdir depot
     cp "$modules"/* depot
     printf 'fonction f(x):\n    retourne f"{lire_fichier(x)}"\n' > depot/espion.elg

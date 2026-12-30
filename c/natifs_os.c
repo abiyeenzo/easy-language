@@ -13,6 +13,7 @@
 #include <io.h>
 #include <windows.h>
 #else
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -38,6 +39,55 @@ static void exiger_texte(Valeur v, int ligne, const char *nom_fonction) {
         snprintf(msg, sizeof(msg), "'%s' attend du texte", nom_fonction);
         interpreteur_erreur(ligne, msg);
     }
+}
+
+/* Ecrit a cote puis renomme : une coupure laisse l'ancien fichier intact.
+   Sous Linux, un lien et les droits du fichier sont gardes. */
+static int remplacer_fichier(const char *chemin, const char *contenu) {
+#ifdef _WIN32
+    const char *cible = chemin;
+    size_t n = strlen(cible);
+    char *provisoire = memoire_allouer(n + 5);
+    memcpy(provisoire, cible, n);
+    memcpy(provisoire + n, ".tmp", 5);
+    FILE *f = ouvrir_fichier(provisoire, "wb");
+#else
+    char *reel = realpath(chemin, NULL);
+    const char *cible = reel ? reel : chemin;
+    size_t n = strlen(cible);
+    char *provisoire = memoire_allouer(n + 8);
+    memcpy(provisoire, cible, n);
+    memcpy(provisoire + n, ".XXXXXX", 8);
+    struct stat ancien;
+    mode_t droits;
+    if (stat(cible, &ancien) == 0) {
+        droits = ancien.st_mode & 0777;
+    } else {
+        mode_t masque = umask(0);
+        umask(masque);
+        droits = 0666 & ~masque;
+    }
+    int fd = mkstemp(provisoire);
+    FILE *f = fd >= 0 ? fdopen(fd, "wb") : NULL;
+#endif
+    int ok = f != NULL;
+    if (f) {
+        size_t longueur = strlen(contenu);
+        ok = fwrite(contenu, 1, longueur, f) == longueur && fflush(f) == 0;
+#ifdef _WIN32
+        ok = ok && _commit(_fileno(f)) == 0;
+#else
+        ok = ok && fchmod(fd, droits) == 0 && fsync(fd) == 0;
+#endif
+        ok = (fclose(f) == 0) && ok;
+        ok = ok && deplacer_fichier(provisoire, cible);
+        if (!ok) supprimer_fichier(provisoire);
+    }
+    free(provisoire);
+#ifndef _WIN32
+    free(reel);
+#endif
+    return ok;
 }
 
 Valeur natifs_os_appeler(const char *nom, Valeur *args, int nb_args, int ligne) {
@@ -82,30 +132,11 @@ Valeur natifs_os_appeler(const char *nom, Valeur *args, int nb_args, int ligne) 
         return valeur_booleen(complet);
     }
 
-    /* Ecrit a cote puis renomme : une coupure laisse l'ancien fichier intact. */
     if (strcmp(nom, "remplacer_fichier") == 0) {
         if (nb_args != 2) interpreteur_erreur(ligne, "'remplacer_fichier' attend 2 arguments: chemin et contenu");
         exiger_texte(args[0], ligne, nom);
         exiger_texte(args[1], ligne, nom);
-        size_t n = strlen(args[0].comme.texte), longueur = strlen(args[1].comme.texte);
-        char *provisoire = memoire_allouer(n + 5);
-        memcpy(provisoire, args[0].comme.texte, n);
-        memcpy(provisoire + n, ".tmp", 5);
-        FILE *f = ouvrir_fichier(provisoire, "wb");
-        int ok = f != NULL;
-        if (f) {
-            ok = fwrite(args[1].comme.texte, 1, longueur, f) == longueur && fflush(f) == 0;
-#ifdef _WIN32
-            ok = ok && _commit(_fileno(f)) == 0;
-#else
-            ok = ok && fsync(fileno(f)) == 0;
-#endif
-            ok = (fclose(f) == 0) && ok;
-            ok = ok && deplacer_fichier(provisoire, args[0].comme.texte);
-            if (!ok) supprimer_fichier(provisoire);
-        }
-        free(provisoire);
-        return valeur_booleen(ok);
+        return valeur_booleen(remplacer_fichier(args[0].comme.texte, args[1].comme.texte));
     }
 
     if (strcmp(nom, "supprimer_fichier") == 0) {

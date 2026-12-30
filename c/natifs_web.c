@@ -249,10 +249,10 @@ static int envoyer_tout(Prise s, const char *donnees, size_t n) {
 
 static void repondre(Prise s, int code, const char *corps, size_t taille) {
     const char *raison = code == 200 ? "OK" : code == 404 ? "Not Found" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : "Internal Server Error";
-    char entetes[256];
+    char entetes[400];
     int n = snprintf(entetes, sizeof(entetes),
                      "HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\n"
-                     "X-Content-Type-Options: nosniff\r\nContent-Length: %llu\r\nConnection: close\r\n\r\n",
+                     "X-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nContent-Length: %llu\r\nConnection: close\r\n\r\n",
                      code, raison, (unsigned long long)taille);
     if (envoyer_tout(s, entetes, (size_t)n)) envoyer_tout(s, corps, taille);
     fermer_prise(s);
@@ -289,12 +289,25 @@ static int hote_local(const char *hote, size_t n) {
 
 /* N'ecouter que sur 127.0.0.1 ne suffit pas : une page web ouverte dans le
    navigateur peut viser cette adresse, en faisant pointer son propre nom de
-   domaine dessus (Host) ou en y envoyant un formulaire (Origin). */
+   domaine dessus (Host), en y envoyant un formulaire (Origin) ou en y chargeant
+   une adresse avec des reponses toutes pretes (Sec-Fetch, Referer). Un simple
+   lien vers une page reste permis. */
 static int visite_locale(const char *entetes) {
     size_t n;
     const char *hote = entete(entetes, "host:", &n);
     if (hote && !hote_local(hote, n)) return 0;
-    if (strncmp(entetes, "GET ", 4) == 0 || strncmp(entetes, "HEAD ", 5) == 0) return 1;
+    if (strncmp(entetes, "GET ", 4) == 0 || strncmp(entetes, "HEAD ", 5) == 0) {
+        int reponses = memchr(entetes, '?', strcspn(entetes, "\r\n")) != NULL;
+        const char *site = entete(entetes, "sec-fetch-site:", &n);
+        if (site) {
+            if (n != 10 || strncmp(site, "cross-site", 10) != 0) return 1;
+            const char *mode = entete(entetes, "sec-fetch-mode:", &n);
+            return !reponses && mode && n == 8 && strncmp(mode, "navigate", 8) == 0;
+        }
+        const char *depuis = entete(entetes, "referer:", &n);
+        if (!reponses || !depuis) return 1;
+        return n > 7 && strncmp(depuis, "http://", 7) == 0 && hote_local(depuis + 7, strcspn(depuis + 7, "/?#\r\n"));
+    }
     const char *origine = entete(entetes, "origin:", &n);
     return !origine || (n > 7 && strncmp(origine, "http://", 7) == 0 && hote_local(origine + 7, n - 7));
 }
