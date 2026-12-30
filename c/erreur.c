@@ -62,22 +62,18 @@ void pile_epuisee(int ligne) {
 static Source *g_ecriture_source;
 static int g_ecriture_ligne;
 
-static void citer_ligne(Source *source, int ligne) {
-    int ecriture = g_ecriture_ligne == ligne && g_ecriture_source == source;
-    g_ecriture_ligne = 0;
-    const char *p = source->texte;
-    if (!p || ligne < 1) return;
+/* La ligne du programme sans son decalage, ou NULL. */
+static const char *trouver_ligne(const Source *source, int ligne, int *n) {
+    const char *p = source ? source->texte : NULL;
+    if (!p || ligne < 1) return NULL;
     for (int i = 1; i < ligne; i++) {
         p = strchr(p, '\n');
-        if (!p) return;
+        if (!p) return NULL;
         p++;
     }
     while (*p == ' ') p++;
-    int n = (int)strcspn(p, "\r\n");
-    if (n > 0 && n <= 200) fprintf(stderr, "    %d | %.*s\n", ligne, n, p);
-    char *conseil = ecriture ? conseil_ligne(p, (size_t)n) : NULL;
-    if (conseil) fprintf(stderr, "Essayez plutot :\n    %d | %s\n", ligne, conseil);
-    free(conseil);
+    *n = (int)strcspn(p, "\r\n");
+    return p;
 }
 
 void erreur_afficher(int ligne, const char *msg) {
@@ -93,10 +89,20 @@ void erreur_afficher(int ligne, const char *msg) {
     Source *principale = source;
     for (Appel *a = appel; a; a = a->precedent) principale = a->source;
 
+    int longueur = 0, ecriture = g_ecriture_ligne == ligne && g_ecriture_source == source;
+    g_ecriture_ligne = 0;
+    const char *l = trouver_ligne(source, ligne, &longueur);
+    char *conseil = ecriture && l ? conseil_ligne(l, (size_t)longueur) : NULL;
+    char *raison = conseil ? conseil_raison(msg, l, (size_t)longueur, conseil) : NULL;
+    if (raison) msg = raison;
+
     if (source && source != principale) fprintf(stderr, "Erreur ligne %d de '%s': %s\n", ligne, source->chemin, msg);
     else if (ligne > 0) fprintf(stderr, "Erreur ligne %d: %s\n", ligne, msg);
     else fprintf(stderr, "Erreur: %s\n", msg);
-    if (source) citer_ligne(source, ligne);
+    if (l && longueur > 0 && longueur <= 200) fprintf(stderr, "    %d | %.*s\n", ligne, longueur, l);
+    if (conseil) fprintf(stderr, "Essayez plutot :\n    %d | %s\n", ligne, conseil);
+    free(raison);
+    free(conseil);
 
     int n = 0;
     for (Appel *a = appel; a; a = a->precedent, n++) {

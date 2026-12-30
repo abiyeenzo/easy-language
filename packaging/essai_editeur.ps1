@@ -15,7 +15,8 @@ Add-Type -Namespace Win -Name Api -MemberDefinition @'
 $echecs = 0
 $exe = Join-Path $Dossier 'easy_editeur.exe'
 $clavier = New-Object -ComObject WScript.Shell
-$travail = Join-Path ([IO.Path]::GetTempPath()) "editeur $([char]0xE9)t$([char]0xE9)"
+# pas dans TEMP : les boites de Windows refusent de s'y ouvrir
+$travail = Join-Path $env:USERPROFILE "editeur $([char]0xE9)t$([char]0xE9)"
 Remove-Item -Recurse -Force $travail -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $travail | Out-Null
 if ($Captures) { New-Item -ItemType Directory -Force $Captures | Out-Null }
@@ -83,8 +84,8 @@ Ouvrir 'frappe.elg' "soit total = 3`n"
 Touches '^{END}affiche lon' 700
 Capturer '05-suggestions'
 Touches '{TAB}' 500
-Verifier 'suggestion acceptee' (Contenu) "soit total = 3`naffiche longueur()"
 Capturer '06-arguments'
+Verifier 'suggestion acceptee' (Contenu) "soit total = 3`naffiche longueur()"
 
 Ouvrir 'edition.elg' "soit a = 1`nsoit b = 2`nsoit c = 3`n"
 Touches '^{HOME}^d'
@@ -103,7 +104,7 @@ Touches 'soit' 600
 Capturer '07-recherche'
 Touches '{ESC}{ESC}'
 
-Ouvrir 'pas.elg' "importe math`nsoit total = 0`npour i dans 1..4 alors:`n    soit carre = i * i`n    total += carre`naffiche `"total`" total`n"
+Ouvrir 'pas.elg' "importe math`nsoit total = 0`npour i de 1 jusqua 5 alors:`n    soit carre = i * i`n    total += carre`naffiche `"total`" total`n"
 Touches '^g' 500
 Touches '5{ENTER}' 500
 Touches '{F9}'

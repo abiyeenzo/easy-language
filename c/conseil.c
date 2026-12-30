@@ -313,6 +313,42 @@ char *conseil_ligne(const char *ligne, size_t n) {
     return trouvee ? memoire_dupliquer(l) : NULL;
 }
 
+static size_t mot_a(const char *s, size_t reste) {
+    size_t k = 0;
+    while (k < reste && s[k] != ' ') k++;
+    return k;
+}
+
+static int simple(const char *s, size_t n) {
+    for (size_t i = 0; i < n; i++) if (strchr("()[]{}\"'", s[i])) return 0;
+    return 1;
+}
+
+char *conseil_raison(const char *message, const char *ligne, size_t n, const char *conseil) {
+    int vague = !strcmp(message, "fin de ligne attendue");
+    if (!conseil || (!vague && (message[0] != '\'' || !strstr(message, "' attendu")))) return NULL;
+    while (n && (*ligne == ' ' || *ligne == '\t')) { ligne++; n--; }
+    const char *a = ligne, *b = conseil;
+    size_t ra = n, rb = strlen(conseil), ma, mb;
+    /* premier mot qui differe */
+    while (ma = mot_a(a, ra), mb = mot_a(b, rb), ma == mb && !memcmp(a, b, ma)) {
+        if (ma == ra || mb == rb) break;
+        a += ma + 1; ra -= ma + 1;
+        b += mb + 1; rb -= mb + 1;
+    }
+    if (!simple(a, ma) || !simple(b, mb) || ma > 60 || mb > 60) return NULL;
+    if (!vague && ma == mb && !memcmp(a, b, ma)) return NULL;
+    char m[200];
+    size_t sa = ma < ra ? mot_a(a + ma + 1, ra - ma - 1) : 0, sb = mb < rb ? mot_a(b + mb + 1, rb - mb - 1) : 0;
+    if (vague && mb == ma + 1 && b[ma] == ':' && !memcmp(a, b, ma)) snprintf(m, sizeof(m), "il manque ':' en fin de ligne");
+    else if (vague && ma && ma == mb && !memcmp(a, b, ma) && ra == ma && rb > mb) snprintf(m, sizeof(m), "il manque '%.*s'", (int)sb, b + mb + 1);
+    else if (mb && ma && sb == ma && !memcmp(b + mb + 1, a, ma)) snprintf(m, sizeof(m), "il manque '%.*s' avant '%.*s'", (int)mb, b, (int)ma, a);
+    else if (ma && mb && sa == mb && !memcmp(a + ma + 1, b, mb)) snprintf(m, sizeof(m), "'%.*s' est en trop", (int)ma, a);
+    else if (ma && mb && (vague || strncmp(a, b, ma) != 0 || b[ma] != ':')) snprintf(m, sizeof(m), "ecrivez '%.*s' au lieu de '%.*s'", (int)mb, b, (int)ma, a);
+    else return NULL;
+    return memoire_dupliquer(m);
+}
+
 #define FAUTES_MAX 50
 
 static const char *debut_ligne(const char *s, int ligne) {
@@ -338,7 +374,9 @@ int conseil_verifier(const char *source, void (*dire)(int, const char *, const c
         const char *l = debut_ligne(copie, essai.ligne);
         size_t n = l ? strcspn(l, "\r\n") : 0;
         char *conseil = l ? conseil_ligne(l, n) : NULL;
-        dire(essai.ligne, essai.message, conseil);
+        char *raison = conseil_raison(essai.message, l, n, conseil);
+        dire(essai.ligne, raison ? raison : essai.message, conseil);
+        free(raison);
         free(essai.message);
         nb++;
         /* une correction qui ne fait pas avancer l'analyse n'aide plus */

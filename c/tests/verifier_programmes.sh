@@ -71,10 +71,11 @@ conseil "for" 'for i in [1, 2]:\n    affiche i' "1 | pour chaque i dans [1, 2] a
 conseil "guillemets" 'affiche « salut »' '1 | affiche "salut"'
 conseil "parenthese" 'affiche (1 + 2' "1 | affiche (1 + 2)"
 conseil "frappe" 'si vrai alros:\n    affiche 1' "1 | si vrai alors:"
+conseil "raison" 'afiche 1' "ligne 1: ecrivez 'affiche' au lieu de 'afiche'"
 conseil "print" 'print("a")' "on ecrit 'affiche'"
 conseil "bloc" 'si vrai alors:\naffiche 1' "a decaler de 4 espaces"
 printf 'soit x = 5;\nif x = 3:\n    print x\n' > v.elg
-attendre "verifier" "2	fin de ligne attendue	si x == 3 alors:" "$("$elg" verifier - < v.elg)"
+attendre "verifier" "2	ecrivez 'si' au lieu de 'if'	si x == 3 alors:" "$("$elg" verifier - < v.elg)"
 attendre "verifier : plusieurs" "3" "$("$elg" verifier - < v.elg | wc -l)"
 attendre "verifier : rien" "Aucune faute" "$(printf 'affiche 1\n' > v.elg; "$elg" verifier v.elg)"
 attendre "apostrophes" "12 l'ami }" "$(printf 'soit d = {"p": 12, %snom%s: "l%sami"}\naffiche f"{d[%sp%s]} {d["nom"]} {%s}%s}"\n' "'" "'" "'" "'" "'" "'" "'" > g.elg; "$elg" g.elg 2>&1)"
