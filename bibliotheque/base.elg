@@ -27,8 +27,10 @@ fonction appliquer(b operation):
     soit id = operation[2]
     si operation[0] == "supprimer" alors:
         retire(t, id)
-    sinon:
+    sinon si operation[0] == "ecrire" alors:
         t[id] = operation[3]
+    sinon:
+        leve("ce n'est pas une ligne de base")
     si id >= b["prochain"] alors:
         b["prochain"] = id + 1
 
@@ -54,6 +56,11 @@ fonction ouvrir(chemin):
                 appliquer(b, operation)
         attrape e:
             leve(f"{chemin} est abime a la ligne {numero} : {e}")
+    # Une premiere ecriture coupee commence ainsi ; sinon, ne pas ecraser le fichier.
+    soit debut = "[\"ecrire\", "
+    si numero == 0 et derniere != "" alors:
+        si non natif.commence_par(derniere, debut) et non natif.commence_par(debut, derniere) alors:
+            leve(chemin + " n'est pas une base")
     # Repart d'un fichier propre, sans les anciennes versions.
     si derniere != "" ou numero > 0 alors:
         soit propres = [natif.json_ecrire(["prochain", b["prochain"]])]

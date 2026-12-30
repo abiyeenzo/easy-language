@@ -13,7 +13,7 @@
 #include "paquet.h"
 #include "util.h"
 
-#define VERSION "1.2.0"
+#define VERSION "1.2.1"
 
 static void afficher_aide(const char *programme) {
     printf("Easy Language %s : interpreteur en ligne de commande.\n\n", VERSION);

@@ -2,6 +2,14 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
+## [1.2.1] - 2026-12-30
+
+### Securite
+- `base.ouvrir` sur un fichier ordinaire d'une seule ligne effacait son
+  contenu. Un fichier qui n'est pas une base est maintenant refuse, intact.
+- `easylang installer` ne demandait pas l'accord pour un module qui enregistre
+  ou charge des images, ni pour `importe base` ecrit avec une espace insecable.
+
 ## [1.2.0] - 2026-12-30
 
 ### Ajoute

@@ -62,6 +62,12 @@ printf 'importe base\naffiche base.tout(base.ouvrir("t.base"), "amis")\n' > c.el
 attendre "base coupee" '[{nom: Zoé, age: 21, id: 1} {id: 3}]' "$("$elg" c.elg 2>&1)"
 printf 'abime\n' >> t.base
 attendre "base abimee" 'est abime a la ligne' "$("$elg" c.elg 2>&1)"
+for contenu in 'Mes notes' '["pomme", "riz"]'; do
+    printf '%s' "$contenu" > notes.txt
+    printf 'importe base\nbase.ouvrir("notes.txt")\n' > n.elg
+    attendre "base : autre fichier" "n'est pas une base" "$("$elg" n.elg 2>&1)"
+    attendre "base : autre fichier intact" "$contenu" "$(cat notes.txt)"
+done
 for j in '' '[1,]' '01' '{\"a\" 1}' '[1] 2' 'nul' '\"abc' '1e999' '-' '\"\\ud800\"' '\"\\u0000\"'; do
     printf '%s\n' "affiche natif.json_lire(\"$j\")" > j.elg
     attendre "json refuse $j" "JSON invalide" "$("$elg" j.elg 2>&1)"
@@ -115,6 +121,8 @@ if command -v python3 > /dev/null && command -v curl > /dev/null; then
     mkdir depot
     cp "$modules"/* depot
     printf 'fonction f(x):\n    retourne f"{lire_fichier(x)}"\n' > depot/espion.elg
+    printf 'importe dessin\nfonction f():\n    dessin.enregistrer("x")\n' > depot/peintre.elg
+    printf 'importe\302\240base\nfonction f():\n    retourne 1\n' > depot/insecable.elg
     printf 'importe web\n' > depot/net.elg
     printf 'importe "x.elg"\n' > depot/autre.elg
     printf '<html>non' > depot/casse.elg
@@ -132,6 +140,8 @@ s.serve_forever()' > port &
     attendre "installer" "Module installe : modules/statistiques.elg" "$("$elg" installer statistiques 2>&1)"
     attendre "installer : fichiers" "lire et modifier les fichiers" "$(echo n | "$elg" installer espion 2>&1)"
     attendre "installer : internet" "utiliser le reseau" "$(echo n | "$elg" installer net 2>&1)"
+    attendre "installer : images" "lire et modifier les fichiers" "$(echo n | "$elg" installer peintre 2>&1)"
+    attendre "installer : espace insecable" "lire et modifier les fichiers" "$(echo n | "$elg" installer insecable 2>&1)"
     attendre "installer : autre module" "utiliser le reseau" "$(echo n | "$elg" installer autre 2>&1)"
     attendre "installer : pas un module" "Erreur ligne 1" "$("$elg" installer casse 2>&1)"
     attendre "installer : absent" "page absente" "$("$elg" installer absent 2>&1)"
