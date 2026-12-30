@@ -2,7 +2,7 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
-## [Non publie]
+## [1.2.0] - 2026-12-30
 
 ### Ajoute
 - Mode protege : `easylang --protege jeu.elg` lance un programme sans acces aux
@@ -25,7 +25,6 @@ Toutes les versions notables du projet sont documentees ici.
 - `s += "..."` agrandit le texte sur place : construire un texte d'un million de
   morceaux est immediat.
 - Retirer le premier element d'une liste ne deplace plus tous les autres.
-- Un texte ne peut plus depasser 1 Go.
 - Textes accentues : les parcourir lettre par lettre ne ralentit plus avec la
   longueur (40 000 lettres : 7,8 s avant, 0,14 s maintenant).
 - Ajouts repetes a un texte environ quatre fois plus rapides, boucles et

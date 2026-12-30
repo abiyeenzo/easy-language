@@ -34,7 +34,7 @@ make tests
 Suite de tests maison (`c/tests/`, aucune dependance externe) : pilote le
 binaire `easylang`/`easy_debogueur` compile comme boite noire (le
 plus simple pour couvrir aussi les cas d'erreur, qui font `exit(1)`).
-343 verifications : variables, boucles, fonctions, fermetures, listes,
+351 verifications : variables, boucles, fonctions, fermetures, listes,
 dictionnaires, erreurs, entree standard, console, debogueur, bibliotheque
 standard (y compris un aller-retour TCP et un petit site reels).
 
@@ -405,7 +405,7 @@ créent une fonction ou une classe restent exécutés par le parcours de l'arbre
 
 Temps en secondes, démarrage compris, sur la même machine :
 
-| Programme | 1.1.1 | Maintenant | Python 3.14 |
+| Programme | 1.1.1 | 1.2.0 | Python 3.14 |
 |---|---|---|---|
 | `fib(32)` récursif | 0,47 | 0,14 | 0,20 |
 | `pour`, 5 millions de tours | 0,18 | 0,07 | 0,29 |
