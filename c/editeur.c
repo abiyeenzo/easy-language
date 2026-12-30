@@ -96,7 +96,7 @@ static BOOL g_verif_en_cours;
 
 static int g_faute_vue = -1;
 static RECT g_faute_cadre;
-static BOOL g_maj_auto, g_relancer;
+static BOOL g_maj_auto, g_relancer, g_a_installer;
 static wchar_t g_avis[256], g_avis_bouton[40];
 static int g_avis_commande;
 static POINT g_caret;
@@ -2254,7 +2254,7 @@ static void executer(int commande, int valeur) {
         case K_JOURNAL: ouvrir_dehors(journal_chemin()); break;
         case K_MAJ: avis(0, NULL, L"Recherche en cours..."); maj_chercher(TRUE); break;
         case K_MAJ_AUTO:
-            g_maj_auto = !g_maj_auto;
+            g_a_installer = g_maj_auto = !g_maj_auto;
             reglage_ecrire(L"MajAuto", g_maj_auto);
             avis(0, NULL, g_maj_auto ? L"L'éditeur se mettra à jour tout seul." : L"L'éditeur ne se mettra plus à jour tout seul.");
             break;
@@ -2657,6 +2657,7 @@ static LRESULT CALLBACK procedure(HWND f, UINT m, WPARAM w, LPARAM l) {
         case WM_TERMINE: termine((DWORD)w); return 0;
         case WM_FAUTES: fautes_recevoir((unsigned)w, (wchar_t *)l); return 0;
         case WM_MAJ:
+            if (w == 3) g_a_installer = TRUE;
             if (w == 1) avis(K_VOIR_VERSION, L"Télécharger", L"Easy Language %s est disponible.", (wchar_t *)l);
             else if (w == 3) avis(K_INSTALLER, L"Redémarrer", L"Easy Language %s est prêt. Il s'installera quand vous fermerez l'éditeur.", (wchar_t *)l);
             else avis(0, NULL, w ? L"Impossible de vérifier : pas de connexion ?" : L"Vous avez la dernière version.");
@@ -2687,7 +2688,7 @@ static LRESULT CALLBACK procedure(HWND f, UINT m, WPARAM w, LPARAM l) {
             for (int i = 0; i < g_nb_docs; i++) if (!doc_quitter(i)) return 0;
             if (m == WM_QUERYENDSESSION) return TRUE;
             fenetre_garder();
-            if (g_maj_auto || g_relancer) maj_installer(g_relancer, doc()->chemin);
+            if (g_a_installer || g_relancer) maj_installer(g_relancer, doc()->chemin);
             DestroyWindow(f);
             return 0;
         case WM_DESTROY: processus_arreter(); PostQuitMessage(0); return 0;

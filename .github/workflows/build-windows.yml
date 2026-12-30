@@ -109,6 +109,11 @@ jobs:
         shell: pwsh
         run: ./packaging/essai_maj.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Ancien ancien\easy_editeur_ancien.exe -Installateur dist_installateur\EasyLanguage-installateur.exe
 
+      - name: Attaquer la mise a jour avec un faux GitHub
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: ./packaging/essai_maj_truquee.ps1 -Dossier "$env:LOCALAPPDATA\Programs\Easy Language" -Ancien ancien\easy_editeur_ancien.exe
+
       - name: Verifier les exemples du guide
         shell: bash
         run: sh c/tests/verifier_guide.sh

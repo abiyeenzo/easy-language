@@ -466,6 +466,7 @@ static DWORD WINAPI chercher_maj(LPVOID p) {
     const char *t = r ? strstr(r, "\"tag_name\"") : NULL;
     int a, b, d, x, y, z;
     if (!t || sscanf(t, "\"tag_name\" : \"v%5d.%5d.%5d\"", &a, &b, &d) != 3 || sscanf(VERSION_EDITEUR, "%d.%d.%d", &x, &y, &z) != 3) {
+        if (r) journaliser(L"Mise à jour : annonce illisible.");
         if (demandee) PostMessageW(g_fenetre, WM_MAJ, 2, 0);
     } else if (!(a != x ? a > x : b != y ? b > y : d > z)) {
         journaliser(L"Mise à jour : déjà la dernière version.");
