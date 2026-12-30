@@ -2,7 +2,7 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
-## [Non publie]
+## [1.2.6] - 2026-12-30
 
 ### Securite
 - `decouper` pouvait lire et ecrire hors de la memoire prevue quand un morceau
