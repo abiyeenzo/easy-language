@@ -159,13 +159,15 @@ jobs:
           path: EasyLanguage-store.msix
       - name: Installer et essayer le paquet
         shell: pwsh
-        run: ./packaging/store/essai.ps1 -Paquet "$PWD\EasyLanguage-store.msix" -Rapport "$PWD\certification.xml"
+        run: ./packaging/store/essai.ps1 -Paquet "$PWD\EasyLanguage-store.msix" -Rapport "$PWD\certification.xml" -Captures "$PWD\fiche"
       - name: Garder le rapport de certification
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: certification-store
-          path: certification.xml
+          path: |
+            certification.xml
+            fiche
           if-no-files-found: ignore
 
   # Seul ce job peut ecrire dans le depot.

@@ -1,6 +1,6 @@
 # Installe le paquet du Store sur un Windows d'essai, avec un certificat jetable,
 # et verifie ce qui change par rapport a l'installateur.
-param([Parameter(Mandatory)][string]$Paquet, [string]$Rapport)
+param([Parameter(Mandatory)][string]$Paquet, [string]$Rapport, [string]$Captures)
 
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -39,6 +39,7 @@ Verifier 'fichier ecrit pour de bon' (Get-Content $note -ErrorAction SilentlyCon
 & $alias construire $f | Out-Null
 Verifier 'programme construit' (& (Join-Path $travail 'programme.exe') 2>&1) '^seul 42$'
 
+if ($Captures) { try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution : $_" } }
 Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!Editeur"
 Start-Sleep 6
 $e = Get-Process easy_editeur -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -46,6 +47,31 @@ Verifier 'editeur ouvert' $e.MainWindowTitle 'Easy Language'
 $journal = "$env:LOCALAPPDATA\Packages\$($p.PackageFamilyName)\LocalCache\Roaming\EasyLanguage\editeur.log", "$env:APPDATA\EasyLanguage\editeur.log" | Where-Object { Test-Path $_ }
 Write-Host "journal : $journal"
 Verifier 'aucune recherche de mise a jour' @($journal | ForEach-Object { Get-Content $_ } | Select-String 'Mise .* jour').Count '^0$'
+if ($e -and $Captures) {
+    # Images de la fiche du Store
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    New-Item -ItemType Directory -Force $Captures | Out-Null
+    $clavier = New-Object -ComObject WScript.Shell
+    function Capturer($nom) {
+        $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $i = [Drawing.Bitmap]::new($r.Width, $r.Height)
+        [Drawing.Graphics]::FromImage($i).CopyFromScreen($r.Location, [Drawing.Point]::Empty, $r.Size)
+        $i.Save("$Captures\$nom.png")
+        Write-Host "capture $nom $($r.Width)x$($r.Height)"
+    }
+    [IO.File]::WriteAllText($f, "# Des notes et leur moyenne`nsoit notes = {`"Awa`": 15, `"Karim`": 12, `"Lina`": 18}`nsoit total = 0`n`nfonction mention(note):`n    si note >= 16 alors:`n        retourne `"très bien`"`n    sinon si note >= 14 alors:`n        retourne `"bien`"`n    retourne `"passable`"`n`npour chaque nom dans notes alors:`n    affiche f`"{nom} : {notes[nom]}, {mention(notes[nom])}`"`n    total += notes[nom]`n`naffiche `"Moyenne :`" total / longueur(notes)`n")
+    Invoke-Item $f
+    Start-Sleep 4
+    [void]$clavier.AppActivate($e.Id); Start-Sleep 1
+    $clavier.SendKeys('% x'); Start-Sleep 2
+    $clavier.SendKeys('{F5}'); Start-Sleep 3; Capturer '1-lancer'
+    $clavier.SendKeys('{F6}'); Start-Sleep 3
+    1..4 | ForEach-Object { $clavier.SendKeys('{F10}'); Start-Sleep 1 }
+    Capturer '2-deboguer'
+    $clavier.SendKeys('+{F5}'); Start-Sleep 2
+    $clavier.SendKeys('^+p'); Start-Sleep 2; Capturer '3-palette'
+    $clavier.SendKeys('{ESC}'); Start-Sleep 1
+}
 if ($e) { [void]$e.CloseMainWindow(); Start-Sleep 2; Verifier 'editeur ferme' $e.HasExited 'True' }
 
 if ($Rapport) {

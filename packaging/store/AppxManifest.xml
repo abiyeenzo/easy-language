@@ -2,11 +2,9 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
-  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 uap5 desktop4 rescap">
+  IgnorableNamespaces="uap uap5 rescap">
   <!-- Identite donnee par le Partner Center ; Version est remplie par construire.ps1 -->
   <Identity Name="AbiyeEnzo.EasyLanguage" Publisher="CN=300DA1C0-4205-4EAF-996D-004BA6AD78A5" Version="0.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
@@ -37,18 +35,18 @@
           </uap:FileTypeAssociation>
         </uap:Extension>
         <uap5:Extension Category="windows.appExecutionAlias" Executable="easylang.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+          <uap5:AppExecutionAlias>
             <uap5:ExecutionAlias Alias="easylang.exe" />
           </uap5:AppExecutionAlias>
         </uap5:Extension>
       </Extensions>
     </Application>
-    <Application Id="Debogueur" Executable="easy_debogueur.exe" EntryPoint="Windows.FullTrustApplication" desktop4:Subsystem="console" desktop4:SupportsMultipleInstances="true">
+    <Application Id="Debogueur" Executable="easy_debogueur.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="Easy Language - Débogueur" Description="Débogueur pas à pas en ligne de commande."
         BackgroundColor="transparent" Square150x150Logo="images\Carre150.png" Square44x44Logo="images\Carre44.png" AppListEntry="none" />
       <Extensions>
         <uap5:Extension Category="windows.appExecutionAlias" Executable="easy_debogueur.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+          <uap5:AppExecutionAlias>
             <uap5:ExecutionAlias Alias="easy_debogueur.exe" />
           </uap5:AppExecutionAlias>
         </uap5:Extension>

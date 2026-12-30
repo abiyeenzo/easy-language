@@ -22,5 +22,7 @@ $config = Join-Path ([IO.Path]::GetTempPath()) 'easylanguage-pri.xml'
 & "$outils\makepri.exe" createconfig /cf $config /dq fr-FR /o | Out-Null
 & "$outils\makepri.exe" new /pr $dossier /cf $config /mn "$dossier\AppxManifest.xml" /of "$dossier\resources.pri" /o | Out-Null
 if ($LASTEXITCODE) { throw 'makepri a echoue' }
-& "$outils\makeappx.exe" pack /d $dossier /p $Sortie /o | Select-Object -Last 3
-if ($LASTEXITCODE) { throw 'makeappx a echoue' }
+& "$outils\makeappx.exe" pack /d $dossier /p $Sortie /o /v > "$dossier.log"
+$code = $LASTEXITCODE
+Get-Content "$dossier.log" | Where-Object { $code -or $_ -match 'succeeded' }
+if ($code) { throw 'makeappx a echoue' }
