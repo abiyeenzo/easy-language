@@ -82,3 +82,11 @@ teste visuellement depuis cet environnement Linux (pas de Windows/Wine
 disponible ici). Sa compilation croisee reussit sans erreur ni warning,
 ce qui donne une bonne confiance, mais un test manuel sur une vraie
 machine Windows reste recommande avant de s'y fier pour un rendu final.
+
+## Microsoft Store
+
+`packaging/store/construire.ps1` fabrique le paquet MSIX (artefact
+`easy-language-store` du workflow) et `essai.ps1` l'installe avec un
+certificat jetable, puis lance le kit de certification de Windows. Le
+Store signe lui-meme le paquet et s'occupe des mises a jour : dans ce
+paquet, l'editeur n'en cherche pas.

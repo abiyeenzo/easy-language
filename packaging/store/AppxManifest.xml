@@ -41,17 +41,6 @@
         </uap5:Extension>
       </Extensions>
     </Application>
-    <Application Id="Debogueur" Executable="easy_debogueur.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Easy Language - Débogueur" Description="Débogueur pas à pas en ligne de commande."
-        BackgroundColor="transparent" Square150x150Logo="images\Carre150.png" Square44x44Logo="images\Carre44.png" AppListEntry="none" />
-      <Extensions>
-        <uap5:Extension Category="windows.appExecutionAlias" Executable="easy_debogueur.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap5:AppExecutionAlias>
-            <uap5:ExecutionAlias Alias="easy_debogueur.exe" />
-          </uap5:AppExecutionAlias>
-        </uap5:Extension>
-      </Extensions>
-    </Application>
   </Applications>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
