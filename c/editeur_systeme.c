@@ -120,15 +120,18 @@ BOOL fichier_ecrire(const wchar_t *chemin, const wchar_t *s, int n) {
     formater(provisoire, MAX_PATH + 8, L"%s.~elg", chemin);
     char *u = en_utf8(s, n);
     DWORD ecrit = 0, taille = (DWORD)strlen(u);
-    BOOL existe = GetFileAttributesW(chemin) != INVALID_FILE_ATTRIBUTES, ok = FALSE;
+    BOOL existe = GetFileAttributesW(chemin) != INVALID_FILE_ATTRIBUTES, ok = FALSE, plein = FALSE;
     HANDLE f = CreateFileW(provisoire, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f != INVALID_HANDLE_VALUE) {
         ok = WriteFile(f, u, taille, &ecrit, NULL) && ecrit == taille && FlushFileBuffers(f);
+        plein = !ok;
         CloseHandle(f);
         ok = ok && (existe ? ReplaceFileW(chemin, provisoire, NULL, 0, NULL, NULL) : MoveFileExW(provisoire, chemin, 0));
         if (!ok) DeleteFileW(provisoire);
     }
-    if (!ok) { /* dossier ou disque qui refuse le remplacement : ecriture directe */
+    /* dossier ou disque qui refuse le remplacement : ecriture directe, sauf
+       disque plein, ou l'ancien fichier serait perdu aussi */
+    if (!ok && !plein) {
         f = CreateFileW(chemin, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         if (f != INVALID_HANDLE_VALUE) {
             ok = WriteFile(f, u, taille, &ecrit, NULL) && ecrit == taille;

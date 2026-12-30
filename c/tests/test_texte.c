@@ -120,6 +120,7 @@ int main(void) {
     vrai("precedent", texte_chercher(&t, m, 3, (Pos){0, 4}, -1, 0, &a, &b) && a.c == 0);
     vrai("remplacer tout", texte_remplacer_tout(&t, m, 3, m, 1, 0) == 3); texte_placer(&t, (Pos){0, 0}, 0); verifier("remplace", "|a a\na");
     texte_annuler(&t); texte_placer(&t, (Pos){0, 0}, 0); verifier("en une fois", "|Abc abc\nABC");
+    { u16 r[] = {'\n', m[0], m[1], m[2]}; texte_charger(&t, m, 3); vrai("remplacer par le motif", texte_remplacer_tout(&t, m, 3, r, 4, 0) == 1 && t.nb == 2); }
 
     couleur("soit x = 3.5 # oui", "kkkk...o.999.#####");
     couleur("affiche f\"a {x + 1}\" vrai", "kkkkkkk.TTTTo..o.9oT.cccc");

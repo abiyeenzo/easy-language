@@ -435,6 +435,11 @@ static BOOL doc_ouvrir(const wchar_t *demande, BOOL modele) {
         avis(0, NULL, L"Impossible d'ouvrir %s", nom_de(chemin));
         return FALSE;
     }
+    if (wmemchr(s, 0, (size_t)n)) { /* l'enregistrer l'abimerait */
+        free(s);
+        avis(0, NULL, L"%s n'est pas un fichier texte.", nom_de(chemin));
+        return FALSE;
+    }
     Doc *d = g_nb_docs && vierge(doc()) ? doc() : doc_nouveau(nom_de(chemin));
     if (d) {
         texte_charger(&d->t, s, n);
@@ -2215,9 +2220,13 @@ static void executer(int commande, int valeur) {
             break;
         }
         case K_VOIR_EXE: {
-            wchar_t arguments[MAX_PATH + 16];
+            wchar_t arguments[MAX_PATH + 16], explorateur[MAX_PATH];
+            /* chemin complet : sinon un explorer.exe pose a cote du programme passerait avant */
+            UINT k = GetWindowsDirectoryW(explorateur, MAX_PATH - 16);
+            if (!k || k >= MAX_PATH - 16) break;
+            wcscat(explorateur, L"\\explorer.exe");
             formater(arguments, MAX_PATH + 16, L"/select,\"%s\"", g_exe);
-            ShellExecuteW(g_fenetre, NULL, L"explorer.exe", arguments, NULL, SW_SHOWNORMAL);
+            ShellExecuteW(g_fenetre, NULL, explorateur, arguments, NULL, SW_SHOWNORMAL);
             break;
         }
         case K_AVIS: g_avis[0] = 0; executer(g_avis_commande, 0); break;

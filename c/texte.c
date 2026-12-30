@@ -655,7 +655,8 @@ int texte_remplacer_tout(Texte *t, const u16 *motif, int n, const u16 *par, int 
         for (int c = 0; c + n <= t->lignes[l].n;) {
             if (!correspond_ici(&t->lignes[l], c, motif, n, casse)) { c++; continue; }
             texte_remplacer(t, (Pos){l, c}, (Pos){l, c + n}, par, np);
-            c += np;
+            l = t->curseur.l; /* apres le texte mis, qui peut contenir le motif */
+            c = t->curseur.c;
             nb++;
         }
     }
