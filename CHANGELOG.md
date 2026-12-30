@@ -2,7 +2,7 @@
 
 Toutes les versions notables du projet sont documentees ici.
 
-## [Non publie]
+## [1.2.2] - 2026-12-30
 
 ### Ajoute
 - Module `son` : notes (`son.note("do" 0.5)`), effets tout prets
