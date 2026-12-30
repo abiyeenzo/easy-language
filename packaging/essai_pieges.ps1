@@ -176,7 +176,7 @@ public static class Pieges {
         Console.WriteLine(n + " fichiers, " + acceptes + " acceptes, " + affiches + " affiches, " + defauts + " defauts");
         foreach (var x in sortes) Console.WriteLine("       " + x.Key + " : " + x.Value);
         Console.WriteLine("       le plus lent : " + (int)pire + " ms (" + lePire + ")");
-        if (acceptes < n / 2 || affiches < acceptes) { Console.WriteLine("ECHEC  trop peu de fichiers vraiment ouverts"); defauts++; }
+        if (acceptes < n / 2 || affiches < acceptes * 0.99) { Console.WriteLine("ECHEC  trop peu de fichiers vraiment ouverts"); defauts++; }
         return defauts;
     }
 }

@@ -11,3 +11,6 @@ vscode/*.vsix
 _site/
 c/tests/test_texte
 c/easy_editeur_ancien.exe
+vscode/essai/node_modules/
+.vscode-test/
+vscode/essai/package-lock.json

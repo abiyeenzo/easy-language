@@ -136,35 +136,26 @@ jobs:
           path: dist_installateur/EasyLanguage-installateur.exe
 
   # Seul ce job peut ecrire dans le depot.
-  # temporaire : longues series de fichiers pieges
-  endurance:
-    if: github.event_name == 'workflow_dispatch'
+  extension:
     needs: build
-    runs-on: windows-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        graine: [101, 102, 103, 104]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: easy-language-windows
-          path: .
-      - shell: pwsh
+          path: paquet
+      - name: Essayer l'extension dans VS Code
         run: |
-          Expand-Archive EasyLanguage-windows.zip portable
-          ./packaging/essai_pieges.ps1 -Dossier "$PWD\portable" -Garder "$PWD\pieges" -Secondes 330 -Graine ${{ matrix.graine }}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pieges-${{ matrix.graine }}
-          path: pieges
+          make -C c linux
+          export PATH="$PATH:$PWD/c"
+          npm install --prefix vscode/essai --no-save @vscode/test-electron@2
+          xvfb-run -a node vscode/essai/lancer.js paquet/easy-language.vsix
 
   publication:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: installateur
+    needs: [installateur, extension]
     runs-on: ubuntu-latest
     permissions:
       contents: write
