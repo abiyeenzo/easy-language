@@ -4,6 +4,7 @@ importScripts('easylang.js');
 
 onmessage = async ({ data }) => {
   const saisie = new TextEncoder().encode(data.reponses ? data.reponses.replace(/\n?$/, '\n') : '');
+  globalThis.ENTREES = data.entrees;
   let lu = 0, tampon = '', dernier = 0;
   const vider = () => {
     if (tampon) postMessage({ texte: tampon });

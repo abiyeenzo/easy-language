@@ -148,26 +148,48 @@ static double secondes(void) {
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
 }
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+/* nanosleep y occuperait le processeur. */
+EM_JS(int, dormir, (double ms), {
+    if (!globalThis.ENTREES) return 0;
+    Atomics.wait(ENTREES, ENTREES.length - 1, 0, ms);
+    return 1;
+});
+#endif
 static void attendre(double s) {
+#ifdef __EMSCRIPTEN__
+    if (dormir(s * 1000)) return;
+#endif
     struct timespec t = {0, (long)(s * 1e9)};
     nanosleep(&t, NULL);
 }
 
 #if defined(__EMSCRIPTEN__)
-#include <emscripten.h>
 
-/* L'execution se fait dans un travailleur : la page affiche les images, mais
-   le clavier et la souris ne peuvent pas lui parvenir. */
+/* L'execution se fait dans un travailleur : la page affiche les images. */
 EM_JS(void, envoyer_image, (const uint32_t *pixels, int largeur, int hauteur), {
     if (typeof postMessage !== 'function') return;
-    const o = HEAPU8.slice(pixels, pixels + largeur * hauteur * 4);
-    for (let i = 0; i < o.length; i += 4) {
-        const bleu = o[i];
-        o[i] = o[i + 2];
-        o[i + 2] = bleu;
-        o[i + 3] = 255;
+    const o = HEAPU32.slice(pixels >> 2, (pixels >> 2) + largeur * hauteur);
+    for (let i = 0; i < o.length; i++) {
+        const p = o[i];
+        o[i] = 0xff000000 | (p & 0xff00) | ((p >> 16) & 0xff) | ((p & 0xff) << 16);
     }
     postMessage({ image: o.buffer, largeur, hauteur }, [o.buffer]);
+});
+
+/* Aucun message n'arrive pendant l'execution : la page ecrit l'etat du clavier
+   et de la souris dans une memoire partagee, si le navigateur l'autorise.
+   Cases : x, y, clic, clic bref, touches tenues, touches frappees. */
+EM_JS(void, lire_entrees, (uint8_t *enfoncees, uint8_t *frappees, int *souris, int max), {
+    const e = globalThis.ENTREES;
+    if (!e) return;
+    for (let i = 0; i < 3; i++) HEAP32[(souris >> 2) + i] = Atomics.load(e, i);
+    HEAP32[(souris >> 2) + 3] = Atomics.exchange(e, 3, 0);
+    for (let t = 1; t < max; t++) {
+        HEAPU8[enfoncees + t] = Atomics.load(e, 4 + t);
+        HEAPU8[frappees + t] = Atomics.exchange(e, 4 + max + t, 0);
+    }
 });
 
 const char *ecran_ouvrir(const char *titre, int largeur, int hauteur) {
@@ -176,7 +198,16 @@ const char *ecran_ouvrir(const char *titre, int largeur, int hauteur) {
     return NULL;
 }
 void ecran_montrer(const uint32_t *pixels, int largeur, int hauteur) { envoyer_image(pixels, largeur, hauteur); }
-void ecran_evenements(void) {}
+void ecran_evenements(void) {
+    int souris[4] = {g_ecran.souris_x, g_ecran.souris_y, 0, 0};
+    memset(g_ecran.enfoncees, 0, sizeof(g_ecran.enfoncees));
+    memset(g_ecran.frappees, 0, sizeof(g_ecran.frappees));
+    lire_entrees(g_ecran.enfoncees, g_ecran.frappees, souris, TOUCHE_MAX);
+    g_ecran.souris_x = souris[0];
+    g_ecran.souris_y = souris[1];
+    g_ecran.clic = souris[2];
+    g_ecran.clic_bref = souris[3];
+}
 void ecran_fermer(void) { g_ecran.ouvert = 0; }
 
 #elif __has_include(<X11/Xlib.h>)

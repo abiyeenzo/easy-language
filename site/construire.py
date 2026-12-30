@@ -266,6 +266,8 @@ def main():
     SORTIE.mkdir()
     for dossier in ("assets", "essayer"):
         shutil.copytree(SITE / dossier, SORTIE / dossier)
+    for jeu in ("briques", "galaxie"):
+        shutil.copy(RACINE / "exemples/jeux" / f"{jeu}.elg", SORTIE / "essayer")
     guide = (RACINE / "GUIDE_UTILISATEUR.md").read_text()
     chemins = ["essayer/"]
     for fichier in sorted((SITE / "pages").glob("*.html")):

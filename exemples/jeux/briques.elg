@@ -1,0 +1,83 @@
+# Casse-briques : souris ou fleches pour bouger, espace pour lancer la balle.
+importe dessin
+importe son
+importe math
+
+soit briques = []
+pour rang de 0 jusqua 3 alors:
+    pour colonne de 0 jusqua 7 alors:
+        ajoute(briques, {"x": 14 + colonne * 57, "y": 50 + rang * 24, "rang": rang})
+
+soit couleurs = ["rouge", "orange", "jaune", "vert"]
+soit raquette = 200
+soit x = 240
+soit y = 330
+soit vx = 0
+soit vy = 0
+soit vies = 3
+soit points = 0
+soit souris_avant = 0
+
+dessin.ouvrir("Casse-briques" 480 360)
+tantque dessin.montrer() alors:
+    si dessin.touche("gauche") alors:
+        raquette -= 7
+    si dessin.touche("droite") alors:
+        raquette += 7
+    si dessin.souris()[0] != souris_avant alors:
+        souris_avant = dessin.souris()[0]
+        raquette = souris_avant - 40
+    raquette = math.min(math.max(raquette 0) 400)
+
+    si vy == 0 alors:
+        x = raquette + 40
+        y = 330
+        si vies > 0 et longueur(briques) > 0 et (dessin.touche("espace") ou dessin.clic()) alors:
+            vx = 3
+            vy = -4
+    x += vx
+    y += vy
+    si x < 7 ou x > 473 alors:
+        vx = -vx
+        x += vx
+    si y < 7 alors:
+        vy = -vy
+    si vy > 0 et y > 334 et y < 346 et x > raquette - 6 et x < raquette + 86 alors:
+        vy = -vy
+        vx = (x - raquette - 40) / 9
+        son.effet("saut")
+    si y > 370 alors:
+        vx = 0
+        vy = 0
+        vies -= 1
+        son.effet("perdu")
+
+    soit restantes = []
+    soit touchee = faux
+    pour chaque b dans briques alors:
+        si non touchee et x > b["x"] - 6 et x < b["x"] + 56 et y > b["y"] - 6 et y < b["y"] + 24 alors:
+            touchee = vrai
+        sinon:
+            ajoute(restantes, b)
+    si touchee alors:
+        briques = restantes
+        vy = -vy
+        points += 10
+        son.effet("piece")
+        si longueur(briques) == 0 alors:
+            vx = 0
+            vy = 0
+            son.effet("gagne")
+
+    dessin.effacer("noir")
+    pour chaque b dans briques alors:
+        dessin.rectangle(b["x"] b["y"] 50 18 couleurs[b["rang"]])
+    dessin.rectangle(raquette 340 80 10 "blanc")
+    dessin.cercle(x y 6 "blanc")
+    dessin.ecrire(14 12 f"Points : {points}    Vies : {vies}" 20 "blanc")
+    si longueur(briques) == 0 alors:
+        dessin.ecrire(170 200 "Bravo !" 40 "vert")
+    sinon si vies == 0 alors:
+        dessin.ecrire(170 200 "Perdu !" 40 "rouge")
+    sinon si vy == 0 alors:
+        dessin.ecrire(110 220 "Espace ou clic pour lancer" 20 "gris")

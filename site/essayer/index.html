@@ -38,6 +38,25 @@
   #sortie { height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sombre); color: #f3eefa; }
   #reponses { height: 80px; background: #fff; }
   .aide { color: #5a4d6b; font-size: .92rem; margin: 6px 0 0; }
+  #scene { position: relative; margin-bottom: 12px; }
+  #dessin { display: block; max-width: 100%; height: auto; border-radius: 6px; background: #000; touch-action: none; }
+  #scene:fullscreen { display: grid; place-content: center; margin: 0; background: #000; }
+  #scene:fullscreen #dessin { width: min(100vw, calc(100vh * var(--rapport))); max-width: none; }
+  .sous-dessin { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
+  #scene:fullscreen .sous-dessin { display: none; }
+  #manette { display: none; grid-template-columns: repeat(3, 52px) 1fr; gap: 6px; margin-top: 10px; }
+  #manette button { height: 52px; padding: 0; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #manette [data-touche="4"], #manette [data-touche="1"], #manette [data-touche="2"] { grid-row: 2; }
+  #manette [data-touche="3"] { grid-column: 2; }
+  #manette [data-touche="1"] { grid-column: 1; }
+  #manette [data-touche="4"] { grid-column: 2; }
+  #manette [data-touche="2"] { grid-column: 3; }
+  #manette [data-touche="5"] { grid-column: 4; grid-row: 1 / 3; height: 100%; }
+  @media (pointer: coarse) { #manette { display: grid; } }
+  #partage { flex-basis: 100%; margin: 0; }
+  [hidden] { display: none !important; }
+  #scene:not([hidden]) ~ #sortie:empty { display: none; }
+  #plein { white-space: nowrap; }
   @media (max-width: 800px) { .zones { grid-template-columns: 1fr; } #programme, #sortie { height: 280px; } }
 </style>
 </head>
@@ -54,8 +73,10 @@
   <div class="outils">
     <button id="lancer">Lancer</button>
     <button id="arreter" disabled>Arrêter</button>
+    <button id="partager">Partager</button>
     <label for="exemple" style="margin:0">Exemple :</label>
     <select id="exemple"></select>
+    <p id="partage" class="aide" role="status" hidden></p>
   </div>
   <div class="zones">
     <div>
@@ -65,7 +86,20 @@
     </div>
     <div>
       <div class="titre">Résultat</div>
-      <canvas id="dessin" hidden aria-label="Dessin du programme" style="max-width:100%;border:1px solid currentColor"></canvas>
+      <div id="scene" hidden>
+        <canvas id="dessin" tabindex="0" aria-label="Fenêtre du programme"></canvas>
+        <div class="sous-dessin">
+          <span class="aide" id="consigne" style="margin:0">Cliquez sur l'image pour jouer au clavier.</span>
+          <button id="plein">Plein écran</button>
+        </div>
+        <div id="manette" aria-label="Touches">
+          <button data-touche="3" aria-label="Haut"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 15l7-7 7 7"/></svg></button>
+          <button data-touche="1" aria-label="Gauche"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button data-touche="4" aria-label="Bas"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 9l7 7 7-7"/></svg></button>
+          <button data-touche="2" aria-label="Droite"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 5l7 7-7 7"/></svg></button>
+          <button data-touche="5">Espace</button>
+        </div>
+      </div>
       <pre id="sortie" role="log" aria-live="polite" tabindex="0"></pre>
     </div>
   </div>
@@ -82,6 +116,8 @@ const EXEMPLES = {
   'Une fonction': { programme: 'importe math\n\nfonction cercle(rayon):\n    retourne math.PI * rayon * rayon\n\naffiche "Surface :" cercle(3)\n' },
   'De la musique': { programme: 'importe son\n\nsoit air = ["do" "do" "do" "ré" "mi" "ré" "do" "mi" "ré" "ré" "do"]\npour chaque n dans air alors:\n    affiche n\n    son.note(n 0.35)\nson.attendre()\nson.effet("gagne")\n' },
   'Un dessin animé': { programme: 'importe dessin\n\nsoit x = 20\nsoit vitesse = 3\ndessin.ouvrir("Balle" 360 200)\ntantque dessin.montrer() alors:\n    x += vitesse\n    si x > 340 ou x < 20 alors:\n        vitesse = -vitesse\n    dessin.effacer("blanc")\n    dessin.rectangle(0 150 360 50 "vert")\n    dessin.cercle(x 130 20 "rouge")\n    dessin.ecrire(10 10 "Bonjour !" 24 "violet")\n' },
+  'Jeu : casse-briques': { fichier: 'briques.elg' },
+  'Jeu : Galaxie': { fichier: 'galaxie.elg' },
   'Une erreur': { programme: 'soit compteur = 1\naffiche conteur\n' },
 };
 const LIMITE = 200000;
@@ -151,13 +187,96 @@ function sonner(data) {
 function dessiner({ image, largeur, hauteur }) {
   const toile = $('dessin');
   if (toile.width !== largeur || toile.height !== hauteur) { toile.width = largeur; toile.height = hauteur; }
-  toile.hidden = false;
+  if ($('scene').hidden) {
+    $('scene').hidden = false;
+    $('scene').style.setProperty('--rapport', largeur / hauteur);
+    toile.focus({ preventScroll: true });
+  }
   toile.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(image), largeur, hauteur), 0, 0);
+}
+/* Clavier et souris : la page ecrit leur etat dans une memoire que le
+   programme lit a chaque image. Cases : voir c/ecran.c. */
+const MAX = 128, TENUES = 4, FRAPPEES = TENUES + MAX;
+const entrees = window.crossOriginIsolated ? new Int32Array(new SharedArrayBuffer(4 * (FRAPPEES + MAX + 1))) : null;
+const noter = (i, v) => { if (entrees) Atomics.store(entrees, i, v); };
+const TOUCHES = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 3, ArrowDown: 4, ' ': 5, Enter: 6, Escape: 7 };
+const codeTouche = (e) => TOUCHES[e.key] ?? (/^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase().charCodeAt(0) : 0);
+const presser = (t) => { noter(TENUES + t, 1); noter(FRAPPEES + t, 1); };
+const lacher = (t) => noter(TENUES + t, 0);
+const relacher = () => { for (let t = 0; t < MAX; t++) lacher(t); noter(2, 0); };
+$('dessin').onkeydown = (e) => {
+  const t = codeTouche(e);
+  if (!t || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if (!e.repeat) presser(t);
+};
+$('dessin').onkeyup = (e) => lacher(codeTouche(e));
+$('dessin').onblur = () => { relacher(); $('consigne').style.visibility = 'visible'; };
+$('dessin').onfocus = () => { if (entrees) $('consigne').style.visibility = 'hidden'; };
+function placer(e) {
+  const c = $('dessin'), r = c.getBoundingClientRect();
+  const dans = (v, max) => Math.max(0, Math.min(max - 1, Math.floor(v)));
+  noter(0, dans((e.clientX - r.left) * c.width / r.width, c.width));
+  noter(1, dans((e.clientY - r.top) * c.height / r.height, c.height));
+}
+$('dessin').onpointermove = placer;
+$('dessin').onpointerdown = (e) => { if (e.button) return; placer(e); e.target.setPointerCapture(e.pointerId); noter(2, 1); noter(3, 1); };
+$('dessin').onpointerup = $('dessin').onpointercancel = () => noter(2, 0);
+for (const b of document.querySelectorAll('#manette button')) {
+  const t = Number(b.dataset.touche);
+  b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); presser(t); };
+  b.onpointerup = b.onpointercancel = () => lacher(t);
+  b.oncontextmenu = (e) => e.preventDefault();
+}
+$('plein').onclick = () => $('scene').requestFullscreen?.().then(() => $('dessin').focus());
+/* La memoire partagee n'est permise qu'une fois la page servie par relais.js :
+   a la toute premiere visite, elle se recharge donc une fois. */
+if (!entrees && navigator.serviceWorker && !sessionStorage.relais) {
+  navigator.serviceWorker.register('relais.js').then(() => navigator.serviceWorker.ready).then(() => {
+    if ($('programme').value !== EXEMPLES['Bonjour'].programme && !location.hash) return;
+    if (travailleur) return;
+    sessionStorage.relais = 1;
+    location.reload();
+  }).catch(() => {});
+} else if (entrees) delete sessionStorage.relais;
+if (!entrees) $('consigne').textContent = 'Clavier et souris indisponibles ici. Rechargez la page ou installez Easy Language.';
+
+/* Partage : le programme voyage compresse dans l'adresse, apres le #, que le
+   navigateur n'envoie a aucun serveur. */
+const convertir = async (octets, flux) => new Uint8Array(await new Response(new Blob([octets]).stream().pipeThrough(flux)).arrayBuffer());
+async function partager() {
+  const o = await convertir(new TextEncoder().encode($('programme').value), new CompressionStream('deflate-raw'));
+  let binaire = '';
+  for (const c of o) binaire += String.fromCharCode(c);
+  const lien = location.href.split('#')[0] + '#p=' + btoa(binaire).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  history.replaceState(null, '', lien);
+  $('partage').hidden = false;
+  try {
+    await navigator.clipboard.writeText(lien);
+    $('partage').textContent = lien.length > 8000 ? 'Lien copié. Il est long : certaines messageries risquent de le couper.' : 'Lien copié : il contient votre programme.';
+  } catch {
+    $('partage').textContent = "Copiez l'adresse de cette page : elle contient votre programme.";
+  }
+}
+async function lirePartage() {
+  const code = location.hash.match(/^#p=([\w-]{1,200000})$/)?.[1];
+  if (!code) return false;
+  try {
+    const o = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+    const texte = new TextDecoder('utf-8', { fatal: true }).decode(await convertir(o, new DecompressionStream('deflate-raw')));
+    $('programme').value = texte;
+    $('partage').textContent = "Programme reçu par un lien. Cliquez sur Lancer pour l'essayer.";
+  } catch {
+    $('partage').textContent = 'Ce lien est incomplet : demandez à la personne de vous le renvoyer.';
+  }
+  $('partage').hidden = false;
+  return true;
 }
 function lancer() {
   if (travailleur) return;
   affiches = 0;
-  $('dessin').hidden = true;
+  entrees?.fill(0);
+  $('scene').hidden = true;
   $('sortie').textContent = '';
   $('lancer').disabled = true;
   $('arreter').disabled = false;
@@ -165,22 +284,28 @@ function lancer() {
   travailleur = new Worker('executeur.js');
   travailleur.onmessage = ({ data }) => (data.fin ? (couperSon(true), terminer()) : data.image ? dessiner(data) : data.texte ? ecrire(data.texte) : sonner(data));
   travailleur.onerror = () => { ecrire("Impossible de charger Easy Language. Rechargez la page."); terminer(); };
-  travailleur.postMessage({ programme: $('programme').value, reponses: $('reponses').value });
+  travailleur.postMessage({ programme: $('programme').value, reponses: $('reponses').value, entrees });
 }
-function charger(nom) {
-  $('dessin').hidden = true;
-  $('programme').value = EXEMPLES[nom].programme;
+async function charger(nom) {
+  const exemple = EXEMPLES[nom];
+  $('scene').hidden = $('partage').hidden = true;
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (exemple.fichier) exemple.programme ??= await fetch(exemple.fichier).then((r) => (r.ok ? r.text() : undefined)).catch(() => undefined);
+  if ($('exemple').value !== nom) return;
+  $('programme').value = exemple.programme ?? "# Exemple introuvable : verifiez votre connexion.\n";
   $('reponses').value = EXEMPLES[nom].reponses ?? '';
   $('sortie').textContent = '';
 }
 for (const nom in EXEMPLES) $('exemple').add(new Option(nom));
 $('exemple').onchange = (e) => { terminer(); charger(e.target.value); };
 $('lancer').onclick = lancer;
+$('partager').onclick = partager;
+onhashchange = lirePartage;
 $('arreter').onclick = () => { terminer(); $('sortie').append('\n(Arrêté.)'); };
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); lancer(); }
 });
-charger('Bonjour');
+lirePartage().then((recu) => { if (!recu) charger('Bonjour'); });
 </script>
 </body>
 </html>

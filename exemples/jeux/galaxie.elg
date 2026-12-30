@@ -1,0 +1,488 @@
+# Galaxie : un jeu spatial complet en Easy Language.
+#
+# Fleches : se deplacer. Espace : tirer. P : pause. Echap : quitter.
+# Les scores sont gardes dans scores.base, a cote du jeu.
+# "easylang galaxie.elg demo" laisse l'ordinateur jouer tout seul.
+
+importe dessin
+importe math
+importe base
+importe son
+
+soit LARGEUR = 800
+soit HAUTEUR = 600
+soit DEMO = contient(arguments(), "demo")
+
+# ---------------------------------------------------------------- outils
+
+fonction borner(x, mini, maxi):
+    retourne math.max(mini, math.min(maxi, x))
+
+fonction se_touchent(a, b):
+    soit dx = a.x - b.x
+    soit dy = a.y - b.y
+    soit r = a.rayon + b.rayon
+    retourne dx * dx + dy * dy < r * r
+
+fonction garder_vivants(liste):
+    soit reste = []
+    pour chaque o dans liste alors:
+        si o.vivant alors:
+            ajoute(reste, o)
+    retourne reste
+
+fonction ecrire_centre(y, message, taille, couleur):
+    dessin.ecrire(LARGEUR / 2 - longueur(message) * taille / 4, y, message, taille, couleur)
+
+# ---------------------------------------------------------------- decor
+
+classe Etoile:
+    fonction creer(soi):
+        soi.x = math.alea_entier(0, LARGEUR)
+        soi.y = math.alea_entier(0, HAUTEUR)
+        soi.vitesse = 0.4 + math.alea() * 3
+        soi.couleur = "#4A5578"
+        si soi.vitesse > 2.4 alors:
+            soi.couleur = "#FFFFFF"
+        sinon si soi.vitesse > 1.4 alors:
+            soi.couleur = "#9FB0DD"
+    fonction avancer(soi):
+        soi.y += soi.vitesse
+        si soi.y > HAUTEUR alors:
+            soi.y = 0
+            soi.x = math.alea_entier(0, LARGEUR)
+    fonction montrer(soi):
+        dessin.rectangle(soi.x, soi.y, 2, 1 + soi.vitesse, soi.couleur)
+
+classe Etincelle:
+    fonction creer(soi, x, y, couleur):
+        soit angle = math.alea() * 6.283
+        soit force = 1 + math.alea() * 5
+        soi.x = x
+        soi.y = y
+        soi.vx = math.cos(angle) * force
+        soi.vy = math.sin(angle) * force
+        soi.vie = math.alea_entier(12, 30)
+        soi.couleur = couleur
+        soi.vivant = vrai
+    fonction avancer(soi):
+        soi.x += soi.vx
+        soi.y += soi.vy
+        soi.vx = soi.vx * 0.95
+        soi.vy = soi.vy * 0.95
+        soi.vie -= 1
+        soi.vivant = soi.vie > 0
+    fonction montrer(soi):
+        dessin.cercle(soi.x, soi.y, 1 + soi.vie / 8, soi.couleur)
+
+# ---------------------------------------------------------------- objets
+
+classe Mobile:
+    fonction creer(soi, x, y, rayon):
+        soi.x = x
+        soi.y = y
+        soi.rayon = rayon
+        soi.vx = 0
+        soi.vy = 0
+        soi.vivant = vrai
+    fonction avancer(soi, jeu):
+        soi.x += soi.vx
+        soi.y += soi.vy
+        si soi.y > HAUTEUR + 60 ou soi.y < -80 alors:
+            soi.vivant = faux
+
+classe Tir(Mobile):
+    fonction creer(soi, x, y, vx, vy, couleur):
+        soi.x = x
+        soi.y = y
+        soi.vx = vx
+        soi.vy = vy
+        soi.rayon = 4
+        soi.couleur = couleur
+        soi.vivant = vrai
+    fonction montrer(soi):
+        dessin.ligne(soi.x, soi.y, soi.x - soi.vx, soi.y - soi.vy, 4, soi.couleur)
+
+classe Bonus(Mobile):
+    fonction preparer(soi):
+        soi.vy = 2
+        soi.sorte = "tir"
+        si math.alea() < 0.4 alors:
+            soi.sorte = "vie"
+        retourne soi
+    fonction montrer(soi):
+        si soi.sorte == "vie" alors:
+            dessin.cercle(soi.x, soi.y, 12, "vert")
+            dessin.rectangle(soi.x - 7, soi.y - 2, 14, 4, "blanc")
+            dessin.rectangle(soi.x - 2, soi.y - 7, 4, 14, "blanc")
+        sinon:
+            dessin.cercle(soi.x, soi.y, 12, "jaune")
+            dessin.ligne(soi.x, soi.y - 7, soi.x, soi.y + 7, 5, "rouge")
+
+# Un ennemi ordinaire descend tout droit. Les autres reprennent ce modele.
+classe Ennemi(Mobile):
+    fonction preparer(soi, niveau):
+        soi.vy = 1.2 + niveau * 0.2
+        soi.vies = 1
+        soi.points = 10
+        soi.couleur = "rouge"
+        soi.temps = math.alea_entier(0, 60)
+        retourne soi
+    fonction montrer(soi):
+        dessin.cercle(soi.x, soi.y, soi.rayon, soi.couleur)
+        dessin.cercle(soi.x - 5, soi.y + 3, 3, "blanc")
+        dessin.cercle(soi.x + 5, soi.y + 3, 3, "blanc")
+        dessin.ligne(soi.x - 14, soi.y - 8, soi.x - 20, soi.y + 10, 4, soi.couleur)
+        dessin.ligne(soi.x + 14, soi.y - 8, soi.x + 20, soi.y + 10, 4, soi.couleur)
+
+classe Zigzag(Ennemi):
+    fonction preparer(soi, niveau):
+        soi.vy = 1 + niveau * 0.15
+        soi.vies = 1
+        soi.points = 20
+        soi.couleur = "violet"
+        soi.temps = math.alea_entier(0, 60)
+        retourne soi
+    fonction avancer(soi, jeu):
+        soi.temps += 1
+        soi.x = borner(soi.x + math.sin(soi.temps / 18) * 4, 20, LARGEUR - 20)
+        soi.y += soi.vy
+        si soi.y > HAUTEUR + 60 alors:
+            soi.vivant = faux
+
+classe Tireur(Ennemi):
+    fonction preparer(soi, niveau):
+        soi.vy = 0.9
+        soi.vies = 2
+        soi.points = 40
+        soi.couleur = "orange"
+        soi.temps = math.alea_entier(0, 60)
+        retourne soi
+    fonction avancer(soi, jeu):
+        soi.temps += 1
+        soi.y += soi.vy
+        si soi.temps % 90 == 0 et soi.y < HAUTEUR - 200 alors:
+            jeu.viser(soi.x, soi.y, 4)
+        si soi.y > HAUTEUR + 60 alors:
+            soi.vivant = faux
+
+classe Boss(Ennemi):
+    fonction preparer(soi, niveau):
+        soi.vies = 25 + niveau * 5
+        soi.vies_max = soi.vies
+        soi.points = 500
+        soi.couleur = "rose"
+        soi.temps = 0
+        soi.vx = 2.5
+        retourne soi
+    fonction avancer(soi, jeu):
+        soi.temps += 1
+        si soi.y < 110 alors:
+            soi.y += 1.5
+        soi.x += soi.vx
+        si soi.x < 70 ou soi.x > LARGEUR - 70 alors:
+            soi.vx = 0 - soi.vx
+            soi.x += soi.vx
+        si soi.temps % 45 == 0 alors:
+            jeu.viser(soi.x, soi.y, 5)
+        si soi.temps % 130 == 0 alors:
+            pour i de 0 jusqua 11 alors:
+                soit angle = i * 0.5236
+                ajoute(jeu.tirs_ennemis, Tir(soi.x, soi.y, math.cos(angle) * 3, math.sin(angle) * 3, "rose"))
+    fonction montrer(soi):
+        dessin.ligne(soi.x - 68, soi.y - 22, soi.x + 68, soi.y - 22, 16, "violet")
+        dessin.cercle(soi.x, soi.y, soi.rayon, soi.couleur)
+        dessin.cercle(soi.x, soi.y, 20, "noir")
+        dessin.cercle(soi.x, soi.y, 8 + math.sin(soi.temps / 10) * 4, "rouge")
+        dessin.rectangle(soi.x - 50, soi.y - 62, 100, 6, "gris")
+        dessin.rectangle(soi.x - 50, soi.y - 62, 100 * soi.vies / soi.vies_max, 6, "vert")
+
+classe Vaisseau(Mobile):
+    fonction preparer(soi):
+        soi.vies = 3
+        soi.puissance = 1
+        soi.recharge = 0
+        soi.protection = 120
+        retourne soi
+    fonction piloter(soi, jeu):
+        soit gauche = dessin.touche("gauche")
+        soit droite = dessin.touche("droite")
+        soit haut = dessin.touche("haut")
+        soit bas = dessin.touche("bas")
+        soit feu = dessin.touche("espace")
+        si DEMO alors:
+            soit but = jeu.conseil()
+            gauche = but < soi.x - 6
+            droite = but > soi.x + 6
+            feu = vrai
+        si gauche alors:
+            soi.x -= 6
+        si droite alors:
+            soi.x += 6
+        si haut alors:
+            soi.y -= 5
+        si bas alors:
+            soi.y += 5
+        soi.x = borner(soi.x, 25, LARGEUR - 25)
+        soi.y = borner(soi.y, 250, HAUTEUR - 35)
+        si soi.protection > 0 alors:
+            soi.protection -= 1
+        si soi.recharge > 0 alors:
+            soi.recharge -= 1
+        sinon si feu alors:
+            soi.tirer(jeu)
+    fonction tirer(soi, jeu):
+        soi.recharge = 10
+        son.effet("tir")
+        ajoute(jeu.tirs, Tir(soi.x, soi.y - 22, 0, 0 - 11, "cyan"))
+        si soi.puissance >= 2 alors:
+            ajoute(jeu.tirs, Tir(soi.x - 14, soi.y - 8, 0 - 1.5, 0 - 10, "cyan"))
+            ajoute(jeu.tirs, Tir(soi.x + 14, soi.y - 8, 1.5, 0 - 10, "cyan"))
+        si soi.puissance >= 3 alors:
+            ajoute(jeu.tirs, Tir(soi.x - 20, soi.y, 0 - 4, 0 - 9, "cyan"))
+            ajoute(jeu.tirs, Tir(soi.x + 20, soi.y, 4, 0 - 9, "cyan"))
+    fonction montrer(soi):
+        si soi.protection % 10 > 5 alors:
+            retourne rien
+        dessin.ligne(soi.x, soi.y + 16, soi.x, soi.y + 20 + math.alea_entier(4, 16), 7, "orange")
+        dessin.ligne(soi.x - 22, soi.y + 14, soi.x, soi.y - 4, 8, "bleu")
+        dessin.ligne(soi.x + 22, soi.y + 14, soi.x, soi.y - 4, 8, "bleu")
+        dessin.ligne(soi.x, soi.y - 20, soi.x, soi.y + 14, 12, "#DCE6FF")
+        dessin.cercle(soi.x, soi.y - 4, 4, "cyan")
+
+# ---------------------------------------------------------------- partie
+
+classe Jeu:
+    fonction creer(soi):
+        soi.etoiles = []
+        pour i de 1 jusqua 90 alors:
+            ajoute(soi.etoiles, Etoile())
+        soi.recommencer()
+    fonction recommencer(soi):
+        soi.joueur = Vaisseau(LARGEUR / 2, HAUTEUR - 60, 15).preparer()
+        soi.tirs = []
+        soi.tirs_ennemis = []
+        soi.ennemis = []
+        soi.bonus = []
+        soi.etincelles = []
+        soi.score = 0
+        soi.temps = 0
+        soi.niveau = 0
+        soi.annonce = 0
+        soi.niveau_suivant()
+    fonction niveau_suivant(soi):
+        soi.niveau += 1
+        soi.annonce = 110
+        soi.a_venir = 10 + soi.niveau * 3
+        si soi.niveau % 3 == 0 alors:
+            soi.a_venir = 1
+
+    fonction conseil(soi):
+        # Pour la demo : fuir le danger le plus proche, sinon viser.
+        soit moi = soi.joueur
+        pour chaque t dans soi.tirs_ennemis alors:
+            si math.abs(t.x - moi.x) < 30 et t.y < moi.y et moi.y - t.y < 160 alors:
+                si t.x > moi.x et moi.x > 60 ou moi.x > LARGEUR - 60 alors:
+                    retourne moi.x - 50
+                retourne moi.x + 50
+        soit but = LARGEUR / 2
+        soit plus_bas = -100
+        pour chaque e dans soi.ennemis alors:
+            si e.y > plus_bas et e.y < moi.y - 50 alors:
+                plus_bas = e.y
+                but = e.x
+        retourne but
+
+    fonction viser(soi, x, y, vitesse):
+        soit dx = soi.joueur.x - x
+        soit dy = soi.joueur.y - y
+        soit d = math.max(1, math.racine(dx * dx + dy * dy))
+        ajoute(soi.tirs_ennemis, Tir(x, y, dx / d * vitesse, dy / d * vitesse, "jaune"))
+    fonction exploser(soi, x, y, nombre, couleur):
+        pour i de 1 jusqua nombre alors:
+            ajoute(soi.etincelles, Etincelle(x, y, couleur))
+
+    fonction faire_venir(soi):
+        si soi.a_venir == 0 ou soi.annonce > 0 alors:
+            retourne rien
+        si soi.niveau % 3 == 0 alors:
+            ajoute(soi.ennemis, Boss(LARGEUR / 2, -60, 42).preparer(soi.niveau))
+            soi.a_venir = 0
+            retourne rien
+        si soi.temps % math.max(16, 48 - soi.niveau * 4) == 0 alors:
+            soit x = math.alea_entier(40, LARGEUR - 40)
+            soit hasard = math.alea()
+            soit e = Ennemi(x, -30, 16)
+            si hasard < 0.25 alors:
+                e = Zigzag(x, -30, 16)
+            sinon si hasard < 0.45 et soi.niveau > 1 alors:
+                e = Tireur(x, -30, 18)
+            ajoute(soi.ennemis, e.preparer(soi.niveau))
+            soi.a_venir -= 1
+
+    fonction blesser(soi):
+        soit j = soi.joueur
+        si j.protection > 0 alors:
+            retourne rien
+        j.vies -= 1
+        j.puissance = math.max(1, j.puissance - 1)
+        j.protection = 120
+        son.effet("explosion")
+        soi.exploser(j.x, j.y, 40, "cyan")
+
+    fonction chocs(soi):
+        pour chaque t dans soi.tirs alors:
+            pour chaque e dans soi.ennemis alors:
+                si t.vivant et e.vivant et se_touchent(t, e) alors:
+                    t.vivant = faux
+                    e.vies -= 1
+                    soi.exploser(t.x, t.y, 3, "blanc")
+                    si e.vies <= 0 alors:
+                        soi.detruire(e)
+        pour chaque e dans soi.ennemis alors:
+            si e.vivant et se_touchent(e, soi.joueur) alors:
+                soi.blesser()
+        pour chaque t dans soi.tirs_ennemis alors:
+            si se_touchent(t, soi.joueur) alors:
+                t.vivant = faux
+                soi.blesser()
+        pour chaque b dans soi.bonus alors:
+            si se_touchent(b, soi.joueur) alors:
+                b.vivant = faux
+                son.effet("piece")
+                soi.score += 5
+                si b.sorte == "vie" alors:
+                    soi.joueur.vies = math.min(5, soi.joueur.vies + 1)
+                sinon:
+                    soi.joueur.puissance = math.min(3, soi.joueur.puissance + 1)
+
+    fonction detruire(soi, e):
+        e.vivant = faux
+        son.effet("explosion")
+        soi.score += e.points
+        soi.exploser(e.x, e.y, 10 + e.rayon, e.couleur)
+        si e.points >= 500 ou math.alea() < 0.12 alors:
+            ajoute(soi.bonus, Bonus(e.x, e.y, 12).preparer())
+
+    fonction avancer(soi):
+        soi.temps += 1
+        si soi.annonce > 0 alors:
+            soi.annonce -= 1
+        soi.joueur.piloter(soi)
+        soi.faire_venir()
+        pour chaque groupe dans [soi.tirs, soi.tirs_ennemis, soi.ennemis, soi.bonus] alors:
+            pour chaque o dans groupe alors:
+                o.avancer(soi)
+        pour chaque o dans soi.etincelles alors:
+            o.avancer()
+        soi.chocs()
+        soi.tirs = garder_vivants(soi.tirs)
+        soi.tirs_ennemis = garder_vivants(soi.tirs_ennemis)
+        soi.ennemis = garder_vivants(soi.ennemis)
+        soi.bonus = garder_vivants(soi.bonus)
+        soi.etincelles = garder_vivants(soi.etincelles)
+        si soi.a_venir == 0 et longueur(soi.ennemis) == 0 alors:
+            soi.niveau_suivant()
+
+    fonction montrer_ciel(soi):
+        dessin.effacer("#070B1A")
+        pour chaque e dans soi.etoiles alors:
+            e.avancer()
+            e.montrer()
+    fonction montrer(soi):
+        soi.montrer_ciel()
+        pour chaque groupe dans [soi.bonus, soi.tirs, soi.tirs_ennemis, soi.ennemis, soi.etincelles] alors:
+            pour chaque o dans groupe alors:
+                o.montrer()
+        soi.joueur.montrer()
+        dessin.ecrire(14, 10, f"Score {soi.score}", 24, "blanc")
+        dessin.ecrire(LARGEUR - 130, 10, f"Niveau {soi.niveau}", 24, "blanc")
+        pour i de 1 jusqua soi.joueur.vies alors:
+            dessin.cercle(8 + i * 20, 50, 7, "rouge")
+        si soi.annonce > 0 alors:
+            soit message = f"Niveau {soi.niveau}"
+            si soi.niveau % 3 == 0 alors:
+                message = "Attention, le boss arrive !"
+            ecrire_centre(250, message, 40, "jaune")
+
+# ---------------------------------------------------------------- scores
+
+fonction meilleurs(scores):
+    # Les cinq plus grands scores, du plus grand au plus petit.
+    soit fiches = base.tout(scores, "parties")
+    soit resultat = []
+    tantque longueur(fiches) > 0 et longueur(resultat) < 5 alors:
+        soit place = 0
+        pour i de 0 jusqua longueur(fiches) - 1 alors:
+            si fiches[i]["score"] > fiches[place]["score"] alors:
+                place = i
+        ajoute(resultat, retire(fiches, place))
+    retourne resultat
+
+fonction montrer_scores(liste, y):
+    ecrire_centre(y, "Meilleurs scores", 24, "cyan")
+    soit rang = 0
+    pour chaque fiche dans liste alors:
+        rang += 1
+        ecrire_centre(y + 8 + rang * 28, f"{rang}.  {fiche['score']} points, niveau {fiche['niveau']}", 22, "blanc")
+    si rang == 0 alors:
+        ecrire_centre(y + 36, "Aucune partie pour l'instant", 20, "gris")
+
+# ---------------------------------------------------------------- programme
+
+soit scores = base.ouvrir("scores.base")
+soit tableau = meilleurs(scores)
+soit jeu = Jeu()
+soit ecran = "titre"
+soit espace_avant = faux
+soit pause_avant = faux
+soit attente = 0
+
+son.volume(40)
+dessin.ouvrir("Galaxie", LARGEUR, HAUTEUR)
+tantque dessin.montrer() et non dessin.touche("echap") alors:
+    soit espace = dessin.touche("espace")
+    soit appui = espace et non espace_avant
+    espace_avant = espace
+    soit p = dessin.touche("p")
+    soit appui_pause = p et non pause_avant
+    pause_avant = p
+    attente += 1
+    si DEMO et attente > 90 alors:
+        appui = vrai
+
+    si ecran == "titre" alors:
+        jeu.montrer_ciel()
+        ecrire_centre(110, "GALAXIE", 90, "jaune")
+        ecrire_centre(230, "Flèches : bouger    Espace : tirer    P : pause", 22, "blanc")
+        montrer_scores(tableau, 300)
+        ecrire_centre(520, "Appuie sur Espace pour jouer", 28, "vert")
+        si appui alors:
+            jeu.recommencer()
+            ecran = "partie"
+    sinon si ecran == "partie" alors:
+        jeu.avancer()
+        jeu.montrer()
+        si appui_pause alors:
+            ecran = "pause"
+        si jeu.joueur.vies <= 0 alors:
+            base.ajouter(scores, "parties", {"score": jeu.score, "niveau": jeu.niveau})
+            tableau = meilleurs(scores)
+            affiche f"Partie finie : {jeu.score} points, niveau {jeu.niveau}"
+            ecran = "fin"
+            son.effet("perdu")
+            attente = 0
+    sinon si ecran == "pause" alors:
+        jeu.montrer()
+        ecrire_centre(310, "PAUSE", 60, "blanc")
+        si appui_pause alors:
+            ecran = "partie"
+    sinon:
+        jeu.montrer_ciel()
+        ecrire_centre(110, "PARTIE FINIE", 60, "rouge")
+        ecrire_centre(200, f"{jeu.score} points, niveau {jeu.niveau}", 32, "blanc")
+        montrer_scores(tableau, 290)
+        ecrire_centre(520, "Espace pour rejouer, Échap pour quitter", 24, "vert")
+        si appui et attente > 40 alors:
+            jeu.recommencer()
+            ecran = "partie"
