@@ -64,5 +64,39 @@ for j in '' '[1,]' '01' '{\"a\" 1}' '[1] 2' 'nul' '\"abc' '1e999' '-' '\"\\ud800
     printf '%s\n' "affiche natif.json_lire(\"$j\")" > j.elg
     attendre "json refuse $j" "JSON invalide" "$("$elg" j.elg 2>&1)"
 done
+
+cat > dessin.elg <<'FIN'
+importe dessin
+dessin.feuille(40, 30)
+dessin.effacer("blanc")
+dessin.rectangle(-5, -5, 1e300, 10, "#102030")
+dessin.cercle(20, 20, 5, "rouge")
+dessin.ligne(0, 0, 39, 29, 2, "bleu")
+dessin.ecrire(2, 2, "Été ?\nça", 12, "noir")
+dessin.enregistrer("d.png")
+soit i = dessin.charger_image("d.png")
+dessin.image(i, 10, 10)
+dessin.image_taille(i, -1000, -1000, 5000, 5000)
+affiche dessin.taille_image(i) dessin.montrer() dessin.touche("gauche")
+pour chaque essai dans [1, 2, 3, 4] alors:
+    essaie:
+        si essai == 1 alors:
+            dessin.effacer("mauve")
+        si essai == 2 alors:
+            dessin.image(2, 0, 0)
+        si essai == 3 alors:
+            dessin.charger_image("c.elg")
+        si essai == 4 alors:
+            dessin.feuille(0, 5000)
+    attrape e:
+        affiche e
+FIN
+sortie=$("$elg" dessin.elg 2>&1)
+attendre "dessin" '[40 30] faux faux' "$sortie"
+attendre "dessin : couleur" 'couleur inconnue' "$sortie"
+attendre "dessin : image absente" "cette image n'existe pas" "$sortie"
+attendre "dessin : pas un PNG" "ce n'est pas une image PNG" "$sortie"
+attendre "dessin : taille" 'de 1 a 4096' "$sortie"
+attendre "dessin protege" "'dessin_enregistrer' est interdit" "$("$elg" --protege dessin.elg 2>&1)"
 echo "Programmes : $((total - echecs))/$total verifications reussies"
 [ "$echecs" -eq 0 ]

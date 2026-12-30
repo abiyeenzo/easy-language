@@ -10,6 +10,9 @@ Toutes les versions notables du projet sont documentees ici.
 - `easylang construire jeu.elg` cree un programme autonome a partager, avec les
   modules qu'il importe. `--protege` l'enferme aussi dans le mode protege.
 - Classes et objets : `classe Chat(Animal):`, `soi.nom = nom`, `c.parler()`.
+- Module `dessin` : fenetre, formes, texte, images PNG, clavier et souris, sous
+  Windows, sous Linux et (sans clavier) dans la page « Essayer ». Exemple :
+  `exemples/jeux/balle.elg`.
 - Modules `json` (lire, ecrire) et `base` (petite base de donnees dans un
   fichier, qui survit a une coupure pendant l'ecriture).
 

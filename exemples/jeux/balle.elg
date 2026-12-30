@@ -1,0 +1,40 @@
+# Un petit jeu : attraper les balles avec la raquette (fleches gauche et droite).
+importe dessin
+importe math
+
+classe Balle:
+    fonction creer(soi):
+        soi.vitesse = 3
+        soi.replacer()
+    fonction replacer(soi):
+        soi.x = math.alea_entier(20 380)
+        soi.y = 0
+    fonction avancer(soi):
+        soi.y += soi.vitesse
+    fonction montrer(soi):
+        dessin.cercle(soi.x soi.y 10 "rouge")
+
+soit balle = Balle()
+soit raquette = 160
+soit points = 0
+soit vies = 3
+
+dessin.ouvrir("Attrape la balle" 400 300)
+tantque dessin.montrer() et vies > 0 alors:
+    si dessin.touche("gauche") et raquette > 0 alors:
+        raquette -= 6
+    si dessin.touche("droite") et raquette < 320 alors:
+        raquette += 6
+    balle.avancer()
+    si balle.y > 270 alors:
+        si balle.x >= raquette et balle.x <= raquette + 80 alors:
+            points += 1
+            balle.vitesse += 0.3
+        sinon:
+            vies -= 1
+        balle.replacer()
+    dessin.effacer("#F4F1FA")
+    balle.montrer()
+    dessin.rectangle(raquette 280 80 10 "violet")
+    dessin.ecrire(10 10 f"Points : {points}   Vies : {vies}" 20 "noir")
+affiche "Partie finie. Points :" points

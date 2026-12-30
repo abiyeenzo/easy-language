@@ -55,6 +55,7 @@
     </div>
     <div>
       <div class="titre">Résultat</div>
+      <canvas id="dessin" hidden aria-label="Dessin du programme" style="max-width:100%;border:1px solid currentColor"></canvas>
       <pre id="sortie" role="log" aria-live="polite" tabindex="0"></pre>
     </div>
   </div>
@@ -69,6 +70,7 @@ const EXEMPLES = {
   'Répéter': { programme: 'pour i de 1 jusqua 10 alors:\n    affiche i "x 7 =" i * 7\n' },
   'Une liste': { programme: 'soit courses = ["riz", "huile", "sel"]\najoute(courses, "sucre")\npour chaque produit dans trier(courses) alors:\n    affiche "- " + produit\n' },
   'Une fonction': { programme: 'importe math\n\nfonction cercle(rayon):\n    retourne math.PI * rayon * rayon\n\naffiche "Surface :" cercle(3)\n' },
+  'Un dessin animé': { programme: 'importe dessin\n\nsoit x = 20\nsoit vitesse = 3\ndessin.ouvrir("Balle" 360 200)\ntantque dessin.montrer() alors:\n    x += vitesse\n    si x > 340 ou x < 20 alors:\n        vitesse = -vitesse\n    dessin.effacer("blanc")\n    dessin.rectangle(0 150 360 50 "vert")\n    dessin.cercle(x 130 20 "rouge")\n    dessin.ecrire(10 10 "Bonjour !" 24 "violet")\n' },
   'Une erreur': { programme: 'soit compteur = 1\naffiche conteur\n' },
 };
 const LIMITE = 200000;
@@ -88,18 +90,26 @@ function terminer() {
   $('lancer').disabled = false;
   $('arreter').disabled = true;
 }
+function dessiner({ image, largeur, hauteur }) {
+  const toile = $('dessin');
+  if (toile.width !== largeur || toile.height !== hauteur) { toile.width = largeur; toile.height = hauteur; }
+  toile.hidden = false;
+  toile.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(image), largeur, hauteur), 0, 0);
+}
 function lancer() {
   if (travailleur) return;
   affiches = 0;
+  $('dessin').hidden = true;
   $('sortie').textContent = '';
   $('lancer').disabled = true;
   $('arreter').disabled = false;
   travailleur = new Worker('executeur.js');
-  travailleur.onmessage = ({ data }) => (data.fin ? terminer() : ecrire(data.texte));
+  travailleur.onmessage = ({ data }) => (data.fin ? terminer() : data.image ? dessiner(data) : ecrire(data.texte));
   travailleur.onerror = () => { ecrire("Impossible de charger Easy Language. Rechargez la page."); terminer(); };
   travailleur.postMessage({ programme: $('programme').value, reponses: $('reponses').value });
 }
 function charger(nom) {
+  $('dessin').hidden = true;
   $('programme').value = EXEMPLES[nom].programme;
   $('reponses').value = EXEMPLES[nom].reponses ?? '';
   $('sortie').textContent = '';

@@ -1,0 +1,72 @@
+# Dessins et petits jeux. Tout se dessine sur une feuille, que montrer()
+# affiche a l'ecran, 60 fois par seconde au plus. montrer() repond faux quand
+# la fenetre est fermee.
+#
+# importe dessin
+#
+# dessin.ouvrir("Balle" 400 300)
+# soit x = 200
+# tantque dessin.montrer() alors:
+#     dessin.effacer("blanc")
+#     si dessin.touche("droite") alors:
+#         x += 3
+#     dessin.cercle(x 150 20 "rouge")
+#
+# Le point (0 0) est en haut a gauche. Couleurs : "rouge", "bleu"... ou
+# "#FF8800". Touches : "gauche" "droite" "haut" "bas" "espace" "entree"
+# "echap", une lettre ou un chiffre.
+
+fonction ouvrir(titre largeur hauteur):
+    natif.dessin_ouvrir(titre largeur hauteur)
+
+# Une feuille sans fenetre, pour fabriquer une image.
+fonction feuille(largeur hauteur):
+    natif.dessin_toile(largeur hauteur)
+
+fonction montrer():
+    retourne natif.dessin_montrer()
+
+fonction fermer():
+    natif.dessin_fermer()
+
+fonction effacer(couleur):
+    natif.dessin_effacer(couleur)
+
+fonction rectangle(x y largeur hauteur couleur):
+    natif.dessin_rectangle(x y largeur hauteur couleur)
+
+fonction cercle(x y rayon couleur):
+    natif.dessin_cercle(x y rayon couleur)
+
+fonction ligne(x1 y1 x2 y2 epaisseur couleur):
+    natif.dessin_ligne(x1 y1 x2 y2 epaisseur couleur)
+
+fonction ecrire(x y message taille couleur):
+    natif.dessin_texte(x y texte(message) taille couleur)
+
+# Images PNG.
+fonction charger_image(chemin):
+    retourne natif.dessin_charger(chemin)
+
+fonction taille_image(image):
+    retourne natif.dessin_taille(image)
+
+fonction image(image x y):
+    soit t = natif.dessin_taille(image)
+    natif.dessin_image(image x y t[0] t[1])
+
+fonction image_taille(image x y largeur hauteur):
+    natif.dessin_image(image x y largeur hauteur)
+
+fonction enregistrer(chemin):
+    natif.dessin_enregistrer(chemin)
+
+fonction touche(nom):
+    retourne natif.dessin_touche(nom)
+
+# Position de la souris : [x, y]
+fonction souris():
+    retourne natif.dessin_souris()
+
+fonction clic():
+    retourne natif.dessin_clic()
