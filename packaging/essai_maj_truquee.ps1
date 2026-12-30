@@ -21,7 +21,7 @@ function Chercher($cas) {
     for ($i = 0; $i -lt 120; $i++) {
         Start-Sleep -Milliseconds 250
         $dit = Get-Content -Raw -Encoding utf8 $journal -ErrorAction SilentlyContinue
-        if ($p.HasExited -or $dit -match 'jour \S+ (prête|disponible)|déjà la dernière|illisible' -or ($dit -match 'pas de réponse de api')) { break }
+        if ($p.HasExited -or $dit -match 'jour \S+ (prête|disponible)|déjà la dernière|illisible' -or ($dit -match 'pas de réponse de github')) { break }
     }
     Start-Sleep -Milliseconds 500
     "$dit"
@@ -34,7 +34,7 @@ Get-Process easy_editeur -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 1
 Copy-Item $exe $neuf
 $openssl = 'C:\Program Files\Git\usr\bin\openssl.exe'
-& $openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=github.com' -addext 'subjectAltName=DNS:github.com,DNS:api.github.com' -keyout "$t\cle.pem" -out "$t\cert.pem" 2>$null
+& $openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=github.com' -addext 'subjectAltName=DNS:github.com' -keyout "$t\cle.pem" -out "$t\cert.pem" 2>$null
 $serveur = $null
 $racine = $null
 try {
@@ -42,11 +42,11 @@ try {
     Remove-Item $recu -ErrorAction SilentlyContinue
     $serveur = Start-Process python -ArgumentList "`"$PSScriptRoot\faux_github.py`"", "$t\cert.pem", "$t\cle.pem", $t -PassThru -RedirectStandardOutput "$t\pret.txt" -RedirectStandardError "$t\erreurs.txt" -NoNewWindow
     for ($i = 0; $i -lt 60 -and -not (Get-Content "$t\pret.txt" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
-    Add-Content $hosts "`r`n127.0.0.1 github.com`r`n127.0.0.1 api.github.com"
+    Add-Content $hosts "`r`n127.0.0.1 github.com"
     ipconfig /flushdns | Out-Null
 
     $dit = Chercher 'faux_certificat'
-    Verifier 'faux certificat refuse' ($dit -match 'pas de réponse de api' -and -not (Test-Path $recu) -and -not (Test-Path "$t\visites.txt"))
+    Verifier 'faux certificat refuse' ($dit -match 'pas de réponse de github' -and -not (Test-Path $recu) -and -not (Test-Path "$t\visites.txt"))
     Fermer
 
     # Desormais Windows croit le faux site : seules les verifications de l'editeur restent.

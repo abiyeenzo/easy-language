@@ -150,6 +150,12 @@ jobs:
         with:
           name: easy-language-installateur
 
+      - name: Annoncer la version aux editeurs installes
+        run: |
+          printf '{"tag_name":"%s","assets":[{"name":"EasyLanguage-installateur.exe","digest":"sha256:%s"}]}\n' \
+            "$GITHUB_REF_NAME" "$(sha256sum EasyLanguage-installateur.exe | cut -d' ' -f1)" > maj.json
+          cat maj.json
+
       - name: Creer la release GitHub
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
@@ -161,3 +167,4 @@ jobs:
             c/easy_debogueur.exe
             c/easy_editeur.exe
             EasyLanguage-installateur.exe
+            maj.json

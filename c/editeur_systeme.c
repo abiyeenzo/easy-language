@@ -459,10 +459,12 @@ static BOOL preparer_maj(const wchar_t *numero, const char *attendue) {
     return FALSE;
 }
 
+/* maj.json accompagne chaque version. L'API de GitHub dirait la meme chose, mais
+   refuse vite les reseaux ou beaucoup de monde partage une adresse. */
 static DWORD WINAPI chercher_maj(LPVOID p) {
     BOOL demandee = p != NULL;
     DWORD n;
-    char *r = telecharger(L"api.github.com", L"/repos/abiyeenzo/easy-language/releases/latest", 4u << 20, &n);
+    char *r = telecharger(L"github.com", L"/abiyeenzo/easy-language/releases/latest/download/maj.json", 65536, &n);
     const char *t = r ? strstr(r, "\"tag_name\"") : NULL;
     int a, b, d, x, y, z;
     if (!t || sscanf(t, "\"tag_name\" : \"v%5d.%5d.%5d\"", &a, &b, &d) != 3 || sscanf(VERSION_EDITEUR, "%d.%d.%d", &x, &y, &z) != 3) {

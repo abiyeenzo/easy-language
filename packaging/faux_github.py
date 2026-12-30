@@ -24,7 +24,7 @@ class Site(http.server.BaseHTTPRequestHandler):
         c, h = cas(), hashlib.sha256(VRAI).hexdigest()
         with open(dossier + "/visites.txt", "a") as f:
             f.write(f"{c} {self.server.server_port} {self.path}\n")
-        if self.path.endswith("/latest"):
+        if self.path.endswith("/maj.json"):
             tag = {"ancienne": "v0.0.0", "etiquette": "v9.9.9/../../../autre/depot", "geante": "v99999999999999999999.1.1"}.get(c, "v9.9.9")
             piece = {"name": NOM, "digest": "sha256:" + h, "size": len(VRAI)}
             if c == "sans_empreinte":
