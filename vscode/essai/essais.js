@@ -36,7 +36,7 @@ exports.run = async () => {
   };
   const d = await vscode.workspace.openTextDocument(process.env.ELG);
   await vscode.window.showTextDocument(d);
-  await essai('extension installee', async () => { const x = vscode.extensions.getExtension('abiye-enzo.easy-language'); assert(x); await x.activate(); });
+  await essai('extension installee', async () => { const x = vscode.extensions.getExtension('abiye-enzo.easy-language-elg'); assert(x); await x.activate(); });
   await essai('langage reconnu', () => assert.strictEqual(d.languageId, 'easylang'));
   await essai('programme lance', async () => assert.strictEqual(await lancer('easylang.lancer'), 0));
   await essai('dix lancements de suite', async () => {
