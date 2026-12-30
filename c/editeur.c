@@ -227,6 +227,7 @@ static BOOL possible(int commande) {
         case K_RETABLIR: return doc()->t.ici < doc()->t.nb_modifs;
         case K_RECENTS: return g_nb_recents > 0;
         case K_CORRIGER: case K_PROBLEME_SUIVANT: return doc()->nb_fautes > 0;
+        case K_MAJ: case K_MAJ_AUTO: return !du_store();
         default: return TRUE;
     }
 }
@@ -2048,7 +2049,7 @@ static void menu(int i, POINT p) {
     HMENU m = CreatePopupMenu(), recents = NULL;
     for (int k = 0; k < NB_COMMANDES; k++) {
         const Commande *c = &COMMANDES[k];
-        if (c->menu != i) continue;
+        if (c->menu != i || ((c->id == K_MAJ || c->id == K_MAJ_AUTO) && du_store())) continue;
         if (!c->id) { AppendMenuW(m, MF_SEPARATOR, 0, NULL); continue; }
         if (c->id == K_RECENTS) {
             recents = CreatePopupMenu();

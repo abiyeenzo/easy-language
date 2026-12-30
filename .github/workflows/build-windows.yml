@@ -139,6 +139,35 @@ jobs:
           name: easy-language-installateur
           path: dist_installateur/EasyLanguage-installateur.exe
 
+  store:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: easy-language-windows
+          path: .
+      - name: Fabriquer le paquet du Microsoft Store
+        shell: pwsh
+        run: ./packaging/store/construire.ps1 -Exes c -Sortie "$PWD\EasyLanguage-store.msix"
+      - name: Garder le paquet
+        uses: actions/upload-artifact@v4
+        with:
+          name: easy-language-store
+          path: EasyLanguage-store.msix
+      - name: Installer et essayer le paquet
+        shell: pwsh
+        run: ./packaging/store/essai.ps1 -Paquet "$PWD\EasyLanguage-store.msix" -Rapport "$PWD\certification.xml"
+      - name: Garder le rapport de certification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: certification-store
+          path: certification.xml
+          if-no-files-found: ignore
+
   # Seul ce job peut ecrire dans le depot.
   extension:
     needs: build

@@ -33,7 +33,17 @@ void formater(wchar_t *dehors, size_t taille, const wchar_t *format, ...) {
 /* journal                                                            */
 
 static wchar_t g_journal[MAX_PATH];
-const wchar_t *journal_chemin(void) { return g_journal; }
+/* Dans un paquet du Store, Windows range %APPDATA% ailleurs : les autres
+   programmes ne trouvent le journal que par son vrai chemin. */
+const wchar_t *journal_chemin(void) {
+    static wchar_t vrai[MAX_PATH + 8];
+    if (!du_store()) return g_journal;
+    HANDLE f = CreateFileW(g_journal, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return g_journal;
+    DWORD n = GetFinalPathNameByHandleW(f, vrai, MAX_PATH + 8, 0);
+    CloseHandle(f);
+    return n && n < MAX_PATH + 8 ? vrai + (wcsncmp(vrai, L"\\\\?\\", 4) ? 0 : 4) : g_journal;
+}
 
 void journaliser(const wchar_t *format, ...) {
     if (!g_journal[0]) return;
@@ -433,6 +443,18 @@ static BOOL empreinte(HANDLE f, char hexa[65]) {
     return ok;
 }
 
+/* Paquet du Microsoft Store : c'est lui qui met a jour. */
+BOOL du_store(void) {
+    typedef LONG(WINAPI * Nom)(UINT32 *, PWSTR);
+    static int reponse = -1;
+    if (reponse < 0) {
+        Nom nom = (Nom)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetCurrentPackageFullName");
+        UINT32 n = 0;
+        reponse = nom && nom(&n, NULL) == ERROR_INSUFFICIENT_BUFFER;
+    }
+    return reponse;
+}
+
 /* Copie posee par l'installateur : elle seule sait se remplacer. */
 static BOOL installee(void) {
     wchar_t c[MAX_PATH];
@@ -505,7 +527,7 @@ static DWORD WINAPI chercher_maj(LPVOID p) {
 }
 
 void maj_chercher(BOOL demandee) {
-    if (InterlockedExchange(&g_maj_cherche, 1)) return;
+    if (du_store() || InterlockedExchange(&g_maj_cherche, 1)) return;
     CloseHandle(CreateThread(NULL, 0, chercher_maj, demandee ? g_maj_chemin : NULL, 0, NULL));
 }
 

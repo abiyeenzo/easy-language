@@ -57,6 +57,7 @@ void processus_repondre(const wchar_t *ligne);
 
 /* Verifie le programme dans un autre processus ; reponse par WM_FAUTES. */
 void verifier_programme(const wchar_t *s, int n, unsigned version);
+BOOL du_store(void);
 void maj_chercher(BOOL demandee);
 void maj_installer(BOOL relancer, const wchar_t *fichier);
 
